@@ -52,8 +52,10 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
         defaults: { ease: "none" },
         scrollTrigger: {
           trigger: section,
-          start: "top top",
+          // Pin below the sticky site header, not under it. Measured on every refresh.
+          start: () => `top ${document.querySelector("body > header")?.getBoundingClientRect().height ?? 0}px`,
           end: "+=150%",
+          invalidateOnRefresh: true,
           pin: true,
           scrub: 0.3,
           onUpdate: (self) => {
