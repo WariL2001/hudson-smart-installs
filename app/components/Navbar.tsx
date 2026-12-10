@@ -24,9 +24,19 @@ export default function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // The drawer becomes inert when closed, which drops any focus inside it,
+  // so dismissing it (Escape, close button, backdrop) returns focus to the menu button.
+  const closeMenu = () => {
+    setOpen(false);
+    menuButtonRef.current?.focus();
+  };
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && open) closeMenu();
+    };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = open ? "hidden" : "";
     return () => {
@@ -84,6 +94,7 @@ export default function Navbar() {
             Free Quote
           </Link>
           <button
+            ref={menuButtonRef}
             type="button"
             aria-label="Open menu"
             aria-expanded={open}
@@ -107,7 +118,7 @@ export default function Navbar() {
         <div
           aria-hidden
           className="fixed inset-0 z-40 bg-black/40 md:hidden"
-          onClick={() => setOpen(false)}
+          onClick={closeMenu}
         />
       )}
 
@@ -118,6 +129,7 @@ export default function Navbar() {
         aria-modal="true"
         aria-labelledby="mobile-drawer-title"
         tabIndex={-1}
+        inert={!open}
         className={cn(
           "fixed right-0 top-0 z-50 h-dvh w-80 transform bg-brand-navy text-white shadow-xl transition-transform duration-200 md:hidden",
           open ? "translate-x-0" : "translate-x-full"
@@ -131,7 +143,7 @@ export default function Navbar() {
             type="button"
             className="inline-flex items-center justify-center rounded-lg p-2 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/40"
             aria-label="Close menu"
-            onClick={() => setOpen(false)}
+            onClick={closeMenu}
           >
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
