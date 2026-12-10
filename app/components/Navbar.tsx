@@ -33,6 +33,13 @@ export default function Navbar() {
     menuButtonRef.current?.focus();
   };
 
+  // A link to the current page closes the drawer without a route change, so focus
+  // must be restored here. Real navigations keep Next.js's own focus handling.
+  const onDrawerLinkClick = (href: string) => () => {
+    if (href === pathname) closeMenu();
+    else setOpen(false);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && open) closeMenu();
@@ -156,7 +163,7 @@ export default function Navbar() {
             <Link
               key={item.href}
               href={item.href}
-              onClick={() => setOpen(false)}
+              onClick={onDrawerLinkClick(item.href)}
               className={cn(
                 "rounded-lg px-3 py-2 transition-colors hover:bg-white/10",
                 isActive(item) ? "bg-white/10 font-semibold" : "text-white"
@@ -168,7 +175,7 @@ export default function Navbar() {
 
           <Link
             href="/contact"
-            onClick={() => setOpen(false)}
+            onClick={onDrawerLinkClick("/contact")}
             className="mt-3 rounded-full bg-brand-orange px-3 py-2 text-center text-sm font-semibold text-white"
           >
             Request a Free Quote
