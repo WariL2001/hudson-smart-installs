@@ -8,13 +8,18 @@ import { useGSAP } from "@gsap/react";
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 /**
- * Media query conditions shared by every gsap.matchMedia() call.
+ * Media query conditions shared by every gsap.matchMedia() call. Exactly one matches at a time.
  * gsap.matchMedia reverts a context automatically when its query stops matching,
  * so a user switching on "reduce motion" mid-visit tears down scrubbing and pins.
  */
 export const MOTION_QUERIES = {
-  desktop: "(min-width: 901px) and (prefers-reduced-motion: no-preference)",
-  mobile: "(max-width: 900px) and (prefers-reduced-motion: no-preference)",
+  // "Desktop" means a wide viewport AND a mouse-like primary input. Wide touch devices
+  // (tablets, landscape phones) match neither hover nor a fine pointer, so they get the
+  // mobile treatment: no video download, no pinning, native scrolling.
+  desktop:
+    "(min-width: 901px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
+  mobile:
+    "((max-width: 900px) or (hover: none) or (pointer: coarse)) and (prefers-reduced-motion: no-preference)",
   reduced: "(prefers-reduced-motion: reduce)",
 } as const;
 
