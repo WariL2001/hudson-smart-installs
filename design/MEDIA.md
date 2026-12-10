@@ -22,14 +22,14 @@ Rules (AGENTS.md):
 | **B1** | Businesses (`Businesses.tsx`), Homes column | The lit row house (the hero's house still, cropped 4:3). | Same as S | Higgsfield (from the H1 house still) | Done |
 | **B2** | Businesses, Shops & restaurants column | Corner shop at dusk. The restaurant image is in the sources but unused: a second image would make this column taller than the others. | Same as S | Higgsfield (image, supplied by the owner) | Done |
 | **B3** | Businesses, Small offices column | Small office at night with an access keypad. Footnote under the section: illustrations, not customer sites. | Same as S | Higgsfield (image, supplied by the owner) | Done |
-| **P1** | Before/after (`Proof.tsx`) | A real network closet, rack or wall before the job. | 16:10, 1600x1000. AVIF + WebP | Real photo (owner) | Labeled placeholder |
-| **P2** | Before/after | The same spot after the job, same angle and framing as P1. | 16:10, 1600x1000. AVIF + WebP | Real photo (owner) | Labeled placeholder |
+| **P1** | Before/after (`Proof.tsx`) | A network closet of one of the owner's jobs, as found: rack tipped over, cables on the floor. | 3:4 portrait, 720 and 1200 w. AVIF + WebP (98 / 207 KB AVIF), lazy, aspect reserved | Real photo (owner), upscaled | Done: `scripts/encode-proof.mjs`; sources in `design/media-source/proof/` (git-ignored). Every sticker and label with text blurred (client privacy; the upscale also garbled the text). Nothing else retouched |
+| **P2** | Before/after | The same closet after the job. | Same as P1 (56 / 115 KB AVIF) | Real photo (owner), upscaled | Done. Taken from a slightly different spot: re-projected onto P1 with a homography fitted on 13 fixed wall points (residuals under 6 px at 2160 w), then both cropped to the same 3:4 frame (94.8% of the width). The door jamb at the far left is closer to the camera and still shifts a little (parallax). `PROOF_SOURCE=original` rebuilds from the untouched 864x1152 originals |
 | **A1** | About (`About.tsx`) | The owner at work on a job. Shown 4:5 on desktop, cropped to 16:10 on mobile, so keep the subject centered. | 4:5, 1200x1500. AVIF + WebP | Real photo (owner) | Labeled placeholder |
 
 No media needed (vector, drawn in code): install scene, camera planner.
 
-**Still open, all real photos from the owner (never AI):** P1 and P2 (before/after of the same spot)
-and A1 (owner on a job). They show labeled placeholders until then.
+**Still open, a real photo from the owner (never AI):** A1 (owner on a job). It shows a labeled
+placeholder until then.
 
 ## Old homepage images
 

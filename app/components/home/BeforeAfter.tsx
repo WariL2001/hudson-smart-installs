@@ -9,7 +9,7 @@ import { useState, type ReactNode } from "react";
 export default function BeforeAfter({ before, after }: { before: ReactNode; after: ReactNode }) {
   const [x, setX] = useState(50);
   return (
-    <div className="relative aspect-[16/10] overflow-hidden rounded-[20px] border border-night-line">
+    <div className="relative aspect-[3/4] overflow-hidden rounded-[20px] border border-night-line bg-night-panel">
       <div className="absolute inset-0">{before}</div>
       <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${x}%)` }}>
         {after}

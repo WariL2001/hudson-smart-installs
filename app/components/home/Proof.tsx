@@ -1,21 +1,46 @@
 import Link from "next/link";
 import BeforeAfter from "./BeforeAfter";
-import MediaSlot from "./MediaSlot";
 
 /**
  * Before/after and rating (prototype "Clean work you can see behind the wall").
- * The comparison must use REAL photos from one job (slots P1 and P2 in design/MEDIA.md).
+ * REAL photos of one of the owner's jobs (slots P1/P2 in design/MEDIA.md), built by
+ * scripts/encode-proof.mjs: aligned on the back wall, cropped to 3:4, labels blurred.
  */
+const PHOTOS = {
+  before: "Before: the network closet as found, an open rack tipped against the wall with a tangle of loose cables across the floor.",
+  after: "After: the same closet with the rack standing upright, patch panels and switch neatly cabled and the power equipment mounted at the bottom.",
+};
+const SIZES = "(min-width: 768px) 480px, 92vw";
+
+function Photo({ name }: { name: keyof typeof PHOTOS }) {
+  const set = (ext: string) => `/media/proof/${name}-720.${ext} 720w, /media/proof/${name}-1200.${ext} 1200w`;
+  return (
+    <picture>
+      <source type="image/avif" srcSet={set("avif")} sizes={SIZES} />
+      <source type="image/webp" srcSet={set("webp")} sizes={SIZES} />
+      <img
+        src={`/media/proof/${name}-720.webp`}
+        alt={PHOTOS[name]}
+        width={1200}
+        height={1600}
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-cover"
+      />
+    </picture>
+  );
+}
+
 export default function Proof() {
   return (
     <section aria-labelledby="proof-title" className="bg-night-ink px-4 py-[clamp(48px,7vw,104px)] text-night-text md:px-[5vw]">
-      <div className="mx-auto grid max-w-[1240px] items-center gap-[clamp(20px,4vw,56px)] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div>
-          <BeforeAfter
-            before={<MediaSlot slot="P1" label="Before: network closet as found" source="Real photo" className="h-full" />}
-            after={<MediaSlot slot="P2" label="After: same closet, same angle" source="Real photo" tone="lit" className="h-full" />}
-          />
-          <p className="mt-2.5 text-[13px] text-night-muted">Real job photos go here: one closet or rack, before and after.</p>
+      <div className="mx-auto grid max-w-[1240px] items-center gap-[clamp(20px,4vw,56px)] md:grid-cols-[auto_minmax(0,1fr)]">
+        {/* Portrait 3:4: capped at 480px wide, and by the viewport height so it fits on screen. */}
+        <div className="mx-auto w-full max-w-[min(480px,calc((100svh-150px)*0.75))] md:w-[min(480px,calc((100svh-150px)*0.75),42vw)]">
+          <BeforeAfter before={<Photo name="before" />} after={<Photo name="after" />} />
+          <p className="mt-2.5 text-[13px] text-night-muted">
+            One of my jobs: the same network closet before and after. Labels blurred for the client&apos;s privacy.
+          </p>
         </div>
         <div>
           <h2 id="proof-title" className="h2-display">Clean work you can see behind the wall</h2>
