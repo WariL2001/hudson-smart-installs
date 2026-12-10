@@ -34,7 +34,7 @@ export default function InstallScene() {
                 </h3>
                 <p className="mt-1 pl-5 text-[15px] text-night-muted">
                   {step.text}{" "}
-                  <Link href={step.href} className="whitespace-nowrap text-signal hover:underline">
+                  <Link href={step.href} className="whitespace-nowrap text-signal underline underline-offset-2">
                     More<span className="sr-only"> about {step.title.toLowerCase()}</span>
                   </Link>
                 </p>

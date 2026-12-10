@@ -53,7 +53,7 @@ export default function Faq() {
           </ul>
           <p className="mt-3 text-sm text-night-muted">
             Plus Essex and Bergen counties.{" "}
-            <Link href="/service-areas" className="text-signal hover:underline">See all service areas</Link>
+            <Link href="/service-areas" className="text-signal underline underline-offset-2">See all service areas</Link>
           </p>
         </div>
         <div>
