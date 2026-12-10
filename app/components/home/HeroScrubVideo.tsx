@@ -16,8 +16,8 @@ type Props = {
  * - The <video> renders with no src, so mobile and reduced-motion visitors
  *   download zero video bytes. Sources are attached only inside the desktop
  *   gsap.matchMedia() context, and removed again if that context reverts.
- * - The poster stays visible until the first frame is decoded, and stays if
- *   the video fails to load.
+ * - Nothing is pinned or faded until the first frame is decoded. If the video
+ *   never loads or errors, the hero stays a static poster with visible copy.
  * - Seeks are coalesced on GSAP's ticker: at most one per frame, skipped while
  *   a seek is pending or the change is smaller than half a frame, and only
  *   while the hero's ScrollTrigger is active.
@@ -36,35 +36,12 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
       const FRAME = 1 / 24;
       let target = 0;
       let duration = 0;
+      let scene: gsap.core.Timeline | null = null;
 
-      const onMeta = () => {
-        duration = video.duration || 0;
-      };
-      const onFirstFrame = () => gsap.to(video, { autoAlpha: 1, duration: 0.4 });
-
-      video.addEventListener("loadedmetadata", onMeta);
-      video.addEventListener("loadeddata", onFirstFrame, { once: true });
-      video.src = video.canPlayType('video/webm; codecs="vp9"') ? webm : mp4;
-      video.load();
-
-      const copy = section.querySelector(copySelector);
-      const tl = gsap.timeline({
-        defaults: { ease: "none" },
-        scrollTrigger: {
-          trigger: section,
-          // Pin below the sticky site header, not under it. Measured on every refresh.
-          start: () => `top ${document.querySelector("body > header")?.getBoundingClientRect().height ?? 0}px`,
-          end: "+=150%",
-          invalidateOnRefresh: true,
-          pin: true,
-          scrub: 0.3,
-          onUpdate: (self) => {
-            target = self.progress * duration;
-          },
-        },
-      });
-      if (copy) tl.to(copy, { autoAlpha: 0, y: -60, duration: 0.4 }, 0.5);
-      tl.to({}, { duration: 1 }, 0); // timeline spans the full scroll range
+      const headerHeight = () =>
+        document.querySelector("body > header")?.getBoundingClientRect().height ?? 0;
+      // Document scroll position at which the pin would start (section top meets the header).
+      const pinStartScroll = () => section.getBoundingClientRect().top + window.scrollY - headerHeight();
 
       // Outside the hero's scroll range the target is fixed (0 or the end), so once the
       // video reaches it this returns immediately and no more seeks are issued.
@@ -73,13 +50,61 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
         if (Math.abs(video.currentTime - target) < FRAME / 2) return;
         video.currentTime = target;
       };
-      gsap.ticker.add(seek);
+
+      // The pin and the copy fade exist only while there is a decoded frame to show.
+      // Until then (or if the video never loads) the hero stays a static, fully visible poster.
+      const enableScene = () => {
+        duration = video.duration || 0;
+        // If the visitor already scrolled into the hero, inserting the pin now would move the
+        // page under them. Keep the static poster for this visit instead.
+        if (window.scrollY > pinStartScroll() + 1) return;
+
+        const copy = section.querySelector(copySelector);
+        scene = gsap.timeline({
+          defaults: { ease: "none" },
+          scrollTrigger: {
+            trigger: section,
+            // Pin below the sticky site header, not under it. Measured on every refresh.
+            start: () => `top ${headerHeight()}px`,
+            end: "+=150%",
+            invalidateOnRefresh: true,
+            pin: true,
+            scrub: 0.3,
+            onUpdate: (self) => {
+              target = self.progress * duration;
+            },
+          },
+        });
+        if (copy) scene.to(copy, { autoAlpha: 0, y: -60, duration: 0.4 }, 0.5);
+        scene.to({}, { duration: 1 }, 0); // timeline spans the full scroll range
+
+        gsap.ticker.add(seek);
+        gsap.to(video, { autoAlpha: 1, duration: 0.4 });
+      };
+
+      // Back to the static hero: unpin, restore the copy, show the poster.
+      const disableScene = () => {
+        gsap.ticker.remove(seek);
+        if (scene) {
+          scene.scrollTrigger?.kill(true); // true: revert the pin and its spacer
+          scene.revert(); // restore the copy's opacity and position
+          scene = null;
+        }
+        gsap.set(video, { autoAlpha: 0 });
+      };
+
+      video.addEventListener("loadeddata", enableScene, { once: true });
+      video.addEventListener("error", disableScene);
+      // preload="none" is only the server default; on desktop the clip is wanted.
+      video.preload = "auto";
+      video.src = video.canPlayType('video/webm; codecs="vp9"') ? webm : mp4;
+      video.load();
 
       return () => {
-        gsap.ticker.remove(seek);
-        video.removeEventListener("loadedmetadata", onMeta);
-        video.removeEventListener("loadeddata", onFirstFrame);
-        gsap.set(video, { autoAlpha: 0 });
+        video.removeEventListener("loadeddata", enableScene);
+        video.removeEventListener("error", disableScene);
+        disableScene();
+        video.preload = "none";
         video.removeAttribute("src");
         video.load(); // abort any in-flight download
       };
