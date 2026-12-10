@@ -6,6 +6,7 @@
 @theme {
   --color-brand-navy:   #0B1C2B;
   --color-brand-orange: #FF7A00;
+  --color-brand-orange-soft: #FFA352; /* small orange text over photos/video (hero eyebrow): 4.5:1 with the scrim */
   --color-brand-cream:  #F6F1E9;
   --color-brand-mist:   #E7EEF2;
   --color-brand-slate:  #1A3B4F;
@@ -211,4 +212,20 @@ body {
   0%   { transform: translateY(0) translateX(0); }
   50%  { transform: translateY(14px) translateX(-10px); }
   100% { transform: translateY(0) translateX(0); }
+}
+
+/* Hero scrim (see Hero.tsx). Order matters for scripts/check-hero-contrast.mjs, which reads these
+   three gradients (wide landscape, narrow landscape, portrait) and checks them frame by frame. */
+.hero-scrim {
+  background: linear-gradient(to right, rgb(10 22 34 / 0.9) 0%, rgb(10 22 34 / 0.86) 45%, rgb(10 22 34 / 0.55) 70%, rgb(10 22 34 / 0.2) 100%);
+}
+@media (max-width: 1100px) and (orientation: landscape) {
+  .hero-scrim {
+    background: linear-gradient(to right, rgb(10 22 34 / 0.92) 0%, rgb(10 22 34 / 0.9) 60%, rgb(10 22 34 / 0.75) 80%, rgb(10 22 34 / 0.4) 100%);
+  }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .hero-scrim {
+    background: linear-gradient(to bottom, rgb(10 22 34 / 0.75) 0%, rgb(10 22 34 / 0.8) 60%, rgb(10 22 34 / 0.9) 100%);
+  }
 }

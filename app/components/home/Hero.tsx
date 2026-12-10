@@ -1,13 +1,19 @@
-import Image from "next/image";
+import { getImageProps } from "next/image";
+import { preload } from "react-dom";
 import HeroScrubVideo from "./HeroScrubVideo";
 
+// Slot H1 in design/MEDIA.md: Higgsfield night pull-back (camera close-up -> house -> block ->
+// aerial with Manhattan). Encoded by scripts/encode-hero.mjs. AI atmosphere, not a customer's home.
 const MEDIA = {
-  poster: "/media/hero/hero-poster.webp",
-  // Neutral dark placeholder generated locally (scripts/make-placeholder-hero.mjs) until the real
-  // Higgsfield clip is approved. Slot H1 in design/MEDIA.md.
-  mp4: "/media/hero/hero-placeholder.mp4",
-  webm: "/media/hero/hero-placeholder.webm",
+  poster: "/media/hero/hero-poster.webp", // first video frame, 1280x720
+  posterMobile: "/media/hero/hero-poster-mobile.webp", // house still, portrait 900x1500
+  mp4: "/media/hero/hero.mp4",
+  webm: "/media/hero/hero.webm",
 };
+
+// Portrait phones and tablets get the portrait crop; everything else gets the first video frame,
+// so the swap to the scroll video on desktop is seamless.
+const PORTRAIT = "(max-width: 900px) and (orientation: portrait)";
 
 const trust = [
   { label: "5.0 on Google", icon: "star" },
@@ -21,6 +27,16 @@ const trust = [
  * enhancement layered on top of it (see HeroScrubVideo).
  */
 export default function Hero() {
+  // Art direction needs <picture>, which next/image's `preload` prop does not cover, so each poster
+  // gets its own media-scoped preload (the browser fetches only the matching one).
+  const common = { alt: "", sizes: "100vw", quality: 75, fetchPriority: "high", loading: "eager" } as const;
+  const {
+    props: { srcSet: portraitSrcSet },
+  } = getImageProps({ ...common, src: MEDIA.posterMobile, width: 900, height: 1500 });
+  const { props: landscape } = getImageProps({ ...common, src: MEDIA.poster, width: 1280, height: 720 });
+  preload(MEDIA.posterMobile, { as: "image", imageSrcSet: portraitSrcSet, imageSizes: "100vw", media: PORTRAIT, fetchPriority: "high" });
+  preload(MEDIA.poster, { as: "image", imageSrcSet: landscape.srcSet, imageSizes: "100vw", media: `not all and ${PORTRAIT}`, fetchPriority: "high" });
+
   return (
     <section
       id="top"
@@ -28,25 +44,23 @@ export default function Hero() {
       className="relative isolate flex min-h-[88svh] items-center overflow-hidden bg-night-ink text-night-text md:min-h-svh"
     >
       <div className="absolute inset-0 -z-10" aria-hidden="true">
-        <Image
-          src={MEDIA.poster}
-          alt=""
-          fill
-          preload
-          fetchPriority="high"
-          sizes="100vw"
-          className="object-cover"
-        />
+        <picture>
+          <source media={PORTRAIT} srcSet={portraitSrcSet} sizes="100vw" />
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- props come from getImageProps, with alt="" */}
+          <img {...landscape} className="absolute inset-0 h-full w-full object-cover" />
+        </picture>
         <HeroScrubVideo copySelector="[data-hero-copy]" mp4={MEDIA.mp4} webm={MEDIA.webm} />
-        {/* Scrim keeps text contrast on the brightest video frames. */}
-        <div className="absolute inset-0 bg-gradient-to-r from-night-ink/90 via-night-ink/60 to-night-ink/10" />
+        {/* Scrims keep every line of hero text at 4.5:1 or better on the brightest frame (checked per
+            frame by scripts/check-hero-contrast.mjs). Portrait: text spans the width, so a vertical
+            scrim. Landscape: text sits on the left, so a left-to-right scrim. */}
+        <div data-hero-scrim className="hero-scrim absolute inset-0" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-night-ink to-transparent" />
       </div>
 
       <div data-hero-copy className="mx-auto w-full max-w-6xl px-4 py-20 md:py-28">
         <div className="max-w-2xl">
           <h1 id="hero-title">
-            <span className="block text-sm font-semibold uppercase tracking-[0.18em] text-brand-orange">
+            <span className="block text-sm font-semibold uppercase tracking-[0.18em] text-brand-orange-soft">
               Low-voltage installation in North Jersey &amp; Hudson County
             </span>
             <span className="mt-4 block font-display text-4xl font-extrabold leading-[1.05] text-white md:text-6xl">

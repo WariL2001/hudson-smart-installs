@@ -79,10 +79,12 @@ Prototype: a full-bleed night street with an SVG house, sweeping camera cones an
     text, no brand marks.
   - Atmosphere only, never presented as a customer job.
 - **Encoding:**
-  - Desktop: 1920 px wide, H.264 MP4 plus VP9/AV1 WebM, **every frame a keyframe** (`-g 1`) so
-    seeking is smooth.
-  - Mobile: 720 px wide, normal GOP.
-  - Poster: AVIF plus WebP fallback.
+  - Desktop: 1280 px wide, 24 fps, H.264 MP4 plus VP9 WebM, keyframe every 8 frames (smooth seeking
+    at about 4 MB instead of an all-intra file). Built by `scripts/encode-hero.mjs`.
+  - Mobile, touch and reduced motion: no video at all, poster only.
+  - Posters: landscape first frame and portrait house still, served as AVIF/WebP by next/image.
+  - Text contrast: `scripts/check-hero-contrast.mjs` checks every line at 4.5:1 over every frame
+    under opaque copy, plus the portrait poster.
   - Files: `public/media/hero/`.
 
 ## 2. Lights-on reveal (cursor): new, not in the prototype
@@ -221,7 +223,7 @@ Prototype: name, phone, email, town, service checkboxes and details.
 
 | # | Section | Asset | Kind | Variants |
 |---|---|---|---|---|
-| H1 | Hero | Night house push-in with the lights warming up | **Video** 6–8 s | Desktop all-intra MP4 + WebM, mobile 720p MP4, poster AVIF/WebP |
+| H1 | Hero | Night pull-back: camera close-up -> house -> block -> Manhattan aerial (done, see `design/MEDIA.md`) | **Video** 13.9 s | Desktop 1280x720 MP4 + WebM, keyframe every 8 frames; touch and reduced motion get the poster only (landscape first frame, portrait house still) |
 | H2 | Lights-on | Lit house still | Image | 2400w + 1200w, AVIF + WebP |
 | H3 | Lights-on | The same frame, dark (edit of H2) | Image edit | 2400w + 1200w, AVIF + WebP |
 | H4 (optional) | Install / OG | Night-sky backdrop, or a 1200×630 OG image | Image | — |
@@ -317,12 +319,8 @@ From the homepage adversarial review (Codex, base `bc5d42b`, 2026-12-10). All fi
    (for example Vercel KV / Upstash).
 
 Other open items:
-- **Desktop LCP is the headline, not the poster** (desktop Performance 99): the placeholder poster is
-  still nearly empty at desktop size. Re-check with the real H1 poster.
 - **Live Google reviews** (section 6 above) are not wired yet; the homepage shows the 5.0 rating and links
   to `/testimonials`.
 - **Motion (`motion/react`) is not installed**: the micro-interactions so far are CSS or GSAP. Add it
   only when an interaction needs it.
 - **Subpages** still use the old light theme under the new night navbar and footer (build order item 12).
-- **Hero encoding notes in section 1 are outdated** (it now uses a keyframe every 8 frames at 1280 px,
-  and mobile is poster-only). Update after the real clip is approved.

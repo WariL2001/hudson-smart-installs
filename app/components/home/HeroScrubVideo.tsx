@@ -86,6 +86,11 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
           },
         });
         if (copy) scene.to(copy, { autoAlpha: 0, y: -60, duration: 0.4 }, 0.5);
+        // The text scrim is only needed under the copy: lighten it as the copy fades so the last
+        // shots (the block and the skyline) are not hidden. Contrast is checked only where the copy
+        // is fully opaque (scripts/check-hero-contrast.mjs).
+        const scrim = section.querySelector("[data-hero-scrim]");
+        if (scrim) scene.to(scrim, { opacity: 0.3, duration: 0.4 }, 0.5);
         scene.to({}, { duration: 1 }, 0); // timeline spans the full scroll range
 
         // This pin can arrive after later sections created theirs (the install scene): re-sort by
