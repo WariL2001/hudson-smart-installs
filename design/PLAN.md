@@ -4,9 +4,10 @@ Source of truth for layout and sections: `design/prototype.html`.
 Rules: `AGENTS.md`. Branch: `redesign-motion`.
 
 Scope: the home page (`app/page.tsx`) plus the shared shell (navbar, footer, theme).
-The existing subpages (`/services`, `/it-support`, `/networking-cabling`, `/smart-home-office`,
-`/service-areas`, `/testimonials`, `/about`, `/contact`, legal pages) stay, keep their URLs for SEO,
-and are restyled to the new theme in later, separate commits.
+The existing subpages (`/services`, `/service-areas`, `/testimonials`, `/about`, `/contact`, legal
+pages) stay, keep their URLs for SEO, and are restyled to the new theme in later, separate commits.
+`/it-support`, `/networking-cabling` and `/smart-home-office` are not pages: they are permanent
+(308) redirects to `/services` in `next.config.ts`. `/reviews` redirects to `/testimonials`.
 
 ---
 
@@ -246,6 +247,28 @@ Prototype: name, phone, email, town, service checkboxes and details.
 
 Add a script `scripts/optimize-media.mjs` (sharp + ffmpeg-static) that turns raw files in
 `media-src/` (git-ignored) into `public/media/**`.
+
+## Performance and accessibility targets
+
+Baseline: `design/BASELINE.md` (Lighthouse medians of 3 runs on the live site, 2026-12-10).
+Every section commit is checked against these targets on a production build (preview deploy, not
+`next dev`), using the median of 3 Lighthouse runs.
+
+| Metric | Baseline (mobile / desktop) | Target |
+|---|---|---|
+| Mobile LCP | 3.13 s | **under 2.5 s** |
+| Performance | 94 / 100 | **94+ on mobile, 100 on desktop** (never below the baseline) |
+| Accessibility | 93 / 96 | **95+ on both** |
+| CLS | 0 (one run at 0.25) / 0 | ≤ 0.1 in every run |
+
+- **Hero LCP:** the LCP element becomes the hero poster. Serve it with `next/image` and `priority`
+  as AVIF/WebP, sized correctly for each breakpoint. It is not a PNG, not a CSS background, and not
+  a video frame. On mobile no video is requested at all.
+- **Accessibility:** fix the two baseline failures: CTA contrast (next item) and the missing
+  accessible name on the mobile menu drawer.
+- **CTA contrast:** the brand orange stays, but every text/background pair on a CTA must reach
+  **4.5:1** (WCAG AA for normal text). The current white on `#FF7A00` is about 2.6:1. The chosen
+  combination is recorded here once approved.
 
 ## Copy and claims checklist
 - The site must never say "licensed" or "insured". The current code is clean, and the prototype
