@@ -108,25 +108,23 @@ works as the bridge from "dark street" to "your home, switched on".
 
 ## 3. Pinned install scene
 
-Prototype: a sticky stage with the cutaway house SVG and five steps (cabling, cameras, smart home,
+Prototype: a sticky stage with the cutaway house (now rendered images, slots I0-I5 in MEDIA.md) and five steps (cabling, cameras, smart home,
 access control, TV). Cables draw on, cameras appear, rooms glow, the door unlocks and the TV
 mounts. There is also a progress bar.
 
 | Part | Component | Notes |
 |---|---|---|
 | Section and steps | `app/components/home/InstallScene.tsx` (server) | `h2` "Watch a full install, room by room" and an `<ol>` of the five steps with full text. Each step gets a "Learn more" link to its subpage or `/services#id`, which keeps internal linking from the current services grid. |
-| Stage | `app/components/home/InstallStage.tsx` (client) | The prototype's SVG ported to JSX. One GSAP timeline with ScrollTrigger `pin: true`, `scrub: 0.5`. The timeline animates cable `strokeDashoffset`, then cameras and cones, then glows and the doorbell ring, then the keypad LED, bolt and "Unlocked", then the TV. A step index callback highlights the active `<li>`. |
+| Stage | `app/components/home/InstallStage.tsx` (client) | Six aligned renders stacked (bare house, then one per step, cumulative). One GSAP timeline with ScrollTrigger `pin: true`, `scrub: 0.5`: each step's render fades in over the previous one as its text becomes active, with one soft glow pulse on what the step added. A step index callback highlights the active `<li>`. (Replaced the prototype's SVG, 2026-12-10.) |
 | Shared data | `app/components/home/install-steps.ts` | The step titles, text and links, used by both. |
 
-- **Mobile:** a shorter scroll distance (prototype 600vh → about 300vh), only the active step
-  visible, and the SVG above it.
-- **Reduced motion:** no pin, the SVG fully installed (the prototype's no-JS base state) and all
-  steps listed.
+- **Mobile:** no pin. Each step carries its own render (4:3 crop), lazy-loaded.
+- **Reduced motion and wide touch screens:** no pin and no fades. The stage shows the finished
+  install; hovering or focusing a step shows that step's render at once. No JS: the finished install.
 - **Replaces:** the "Services" grid and the "Why us" section in `app/page.tsx`. The six service
   descriptions move into the step text and links. "Low-voltage electrical work" folds into the
   cabling step.
-- **Higgsfield media:** none needed. The vector SVG stays crisp and light. Optional later: one
-  subtle night-sky backdrop still (asset H4).
+- **Higgsfield media:** six renders of the same cutaway house, I0-I5 (see MEDIA.md).
 
 ## 4. Businesses
 

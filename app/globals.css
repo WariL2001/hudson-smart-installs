@@ -98,11 +98,20 @@ body {
 }
 
 /* Install scene steps. Without JS (and on mobile / reduced motion) every step reads as done.
-   On desktop InstallStage sets data-animated and a data-state per step. */
+   On desktop InstallStage sets data-animated and a data-state per step; on wide touch and reduced
+   motion it sets data-static and marks the hovered or focused step. */
 .install-step { transition: background-color .35s, border-color .35s, color .35s; }
 .install-dot { background: var(--color-signal); box-shadow: 0 0 0 4px #5fd4ff33; transition: background-color .35s, box-shadow .35s; }
 [data-animated] .install-step[data-state="next"] .install-dot { background: var(--color-night-line); box-shadow: none; }
-[data-animated] .install-step[data-state="active"] { background: var(--color-night-panel); border-color: var(--color-night-line); }
+[data-animated] .install-step[data-state="active"],
+[data-static] .install-step[data-state="active"] { background: var(--color-night-panel); border-color: var(--color-night-line); }
+[data-static] .install-step { transition: none; }
+/* Glow pulse on what each step added; only the desktop timeline makes it visible. */
+.install-glow {
+  position: absolute; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(closest-side, #fff7e0cc, #ffcf6b55 45%, transparent);
+  mix-blend-mode: screen;
+}
 @media (min-width: 901px) {
   [data-animated] .install-step:not([data-state="active"]) p { display: none; }
 }
