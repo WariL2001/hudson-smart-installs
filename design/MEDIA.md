@@ -26,5 +26,7 @@ No media needed (vector, drawn in code): install scene, businesses street, camer
 
 ## Old homepage images
 
-The new homepage uses none of the old images. See the deletion list in the redesign notes; nothing
-has been deleted yet.
+The new homepage uses none of the old images. The unused ones were deleted (owner approval,
+2026-12-10). Old logo variants were moved out of `public/` to `design/brand/` for reference; the site
+uses only `public/logohsi.png`. `public/images/hs1-hs3.png` and `public/services/*.svg` stay while
+`/services` and `/about` still use them.
