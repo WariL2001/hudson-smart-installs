@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, useGSAP, MOTION_QUERIES } from "../motion/gsap";
+import { gsap, ScrollTrigger, useGSAP, MOTION_QUERIES } from "../motion/gsap";
 
 type Props = {
   /** Selector of the hero copy (inside the closest ancestor <section>) that fades out as the scene plays. */
@@ -88,6 +88,11 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
         if (copy) scene.to(copy, { autoAlpha: 0, y: -60, duration: 0.4 }, 0.5);
         scene.to({}, { duration: 1 }, 0); // timeline spans the full scroll range
 
+        // This pin can arrive after later sections created theirs (the install scene): re-sort by
+        // position and recompute, so their start and end account for the hero's pin spacer.
+        ScrollTrigger.sort();
+        ScrollTrigger.refresh();
+
         gsap.ticker.add(seek);
         reveal = gsap.to(video, { autoAlpha: 1, duration: 0.4 });
       };
@@ -102,6 +107,7 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
           scene.scrollTrigger?.kill(true); // true: revert the pin and its spacer
           scene.revert(); // restore the copy's opacity and position
           scene = null;
+          ScrollTrigger.refresh(); // later pins move up by the removed spacer
         }
         gsap.set(video, { autoAlpha: 0 });
       };

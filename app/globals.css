@@ -96,6 +96,16 @@ body {
   color: var(--color-night-muted);
 }
 
+/* Install scene steps. Without JS (and on mobile / reduced motion) every step reads as done.
+   On desktop InstallStage sets data-animated and a data-state per step. */
+.install-step { transition: background-color .35s, border-color .35s, color .35s; }
+.install-dot { background: var(--color-signal); box-shadow: 0 0 0 4px #5fd4ff33; transition: background-color .35s, box-shadow .35s; }
+[data-animated] .install-step[data-state="next"] .install-dot { background: var(--color-night-line); box-shadow: none; }
+[data-animated] .install-step[data-state="active"] { background: var(--color-night-panel); border-color: var(--color-night-line); }
+@media (min-width: 901px) {
+  [data-animated] .install-step:not([data-state="active"]) p { display: none; }
+}
+
 /* ===== Card surface ===== */
 .card-surface {
   @apply bg-white shadow-md rounded-2xl border border-brand-navy/10 transition-all duration-200;

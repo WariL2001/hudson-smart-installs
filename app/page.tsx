@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Hero from "./components/home/Hero";
+import InstallScene from "./components/home/InstallScene";
 import Quote from "./components/home/Quote";
 
 export const metadata: Metadata = {
@@ -13,6 +14,7 @@ export default function Home() {
   return (
     <div className="bg-night-ink text-night-text">
       <Hero />
+      <InstallScene />
       <Quote />
     </div>
   );
