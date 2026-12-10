@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hudson Smart Installs</title>
+<meta name="claude:search" content="Prototype of a scroll-animated website for a low-voltage installation company. As you scroll, a cutaway house gets cabling, security cameras, smart home devices, access control and a mounted TV installed step by step. Includes an interactive camera coverage planner where you drag cameras around a property to find blind spots, a before-and-after slider and a quote request form. Night-time illustrated style, like a motion landing page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a local trade's landing page, confident and calm, at night
+   IDEA a lit house on a Hudson County street being wired up while you watch
+   PICTURE cutaway house whose systems switch on with scroll; a drag-and-drop camera planner
+   COLOUR night ink ground, camera-signal cyan, warm window light, coral for blind spots
+   TYPE Archivo expanded 800 display + Inter text
+   LAYOUT hero scene full-bleed with title in the sky; pinned scene + steps; planner board + result */
+:root{color-scheme:dark;--bg:#0a1622;--band:#0e1e2d;--panel:#132a3d;--line:#24445e;--ink:#eef4f8;--mut:#a9bccb;--sig:#5fd4ff;--lamp:#ffcf6b;--warn:#ff7a5c;--grass:#10302b}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h2{font-size:clamp(30px,4vw,46px)}h3{font-size:20px}
+p{margin:0}a{color:var(--sig)}
+.band{padding-block:clamp(48px,7vw,104px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mut);max-width:62ch;margin-top:14px;font-size:17px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid var(--sig);color:var(--bg);background:var(--sig);cursor:pointer;font-size:16px;font-family:inherit;transition:transform .2s,background .2s}
+.btn:hover{transform:translateY(-2px);background:#8fe2ff}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--sig);background:transparent}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.note{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;padding:12px max(5vw,16px);background:color-mix(in oklab,var(--bg) 82%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid #ffffff10}
+.logo{display:flex;align-items:center;gap:10px;font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;color:var(--ink);text-decoration:none;font-size:17px;white-space:nowrap}
+.nav ul{display:flex;gap:22px;list-style:none;margin:0 0 0 auto;padding:0}
+.nav ul a{color:var(--mut);text-decoration:none;font-size:15px}.nav ul a:hover{color:var(--ink)}
+.nav .btn{min-height:44px;padding:0 18px;white-space:nowrap}
+.logo svg{flex:none}
+@media(max-width:820px){.nav ul{display:none}.nav .btn{margin-left:auto}}
+@media(max-width:420px){.logo{font-size:15px;gap:8px}.nav{gap:10px}}
+</style>
+<nav class="nav" aria-label="Main">
+  <a class="logo" href="#top"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 14 15 5l11 9v12H4z" fill="none" stroke="#5fd4ff" stroke-width="2.4" stroke-linejoin="round"/><circle cx="15" cy="18" r="3.4" fill="#ffcf6b"/></svg>Hudson Smart Installs</a>
+  <ul><li><a href="#install">Services</a></li><li><a href="#business">Businesses</a></li><li><a href="#planner">Camera planner</a></li><li><a href="#about">About</a></li><li><a href="#faq">FAQ</a></li></ul>
+  <a class="btn" href="#quote">Free quote</a>
+</nav>
+
+<style>
+.hero{position:relative;min-height:min(100svh,880px);display:grid;align-items:start;overflow:hidden;background:#0a1622}
+.hero svg.scene-bg{position:absolute;inset:0;width:100%;height:100%}
+.hero-copy{position:relative;z-index:1;padding:clamp(56px,9vw,120px) max(5vw,16px) 0;max-width:640px}
+.hero h1{font-size:clamp(38px,5.4vw,64px)}
+.hero .lede{color:#c6d5e0}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.trust{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:28px;color:#c6d5e0;font-size:15px}
+.trust span{display:flex;align-items:center;gap:8px}
+.trust svg{flex:none}
+.sweep{transform-box:view-box;animation:sweep 6s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+.blink{animation:blink 2.4s steps(1) infinite}
+@keyframes blink{50%{opacity:.2}}
+@media(max-width:900px){.hero{min-height:0;display:flex;flex-direction:column}.hero svg.scene-bg{position:static;order:2;height:320px;display:block;margin-top:28px}}
+</style>
+<header class="hero" id="top">
+  <svg class="scene-bg" viewBox="0 0 1440 760" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#08131d"/><stop offset="1" stop-color="#173a55"/></linearGradient>
+      <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd4ff" stop-opacity=".5"/><stop offset="1" stop-color="#5fd4ff" stop-opacity="0"/></linearGradient>
+      <radialGradient id="porch"><stop offset="0" stop-color="#ffcf6b" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1440" height="760" fill="url(#sky)"/>
+    <circle cx="1290" cy="120" r="34" fill="#e6eef4" opacity=".92"/><circle cx="1302" cy="112" r="30" fill="#0d1d2b" opacity=".35"/>
+    <g fill="#cfe3f0" opacity=".7"><circle cx="980" cy="80" r="1.6"/><circle cx="1110" cy="190" r="1.2"/><circle cx="1400" cy="230" r="1.4"/><circle cx="860" cy="210" r="1.1"/><circle cx="1180" cy="60" r="1.3"/><circle cx="760" cy="120" r="1.2"/></g>
+    <g fill="#16324a">
+      <rect x="0" y="400" width="60" height="80"/><rect x="70" y="360" width="44" height="120"/><rect x="120" y="300" width="38" height="180"/><rect x="166" y="380" width="70" height="100"/><rect x="246" y="330" width="40" height="150"/><rect x="292" y="250" width="34" height="230"/><rect x="300" y="226" width="18" height="30"/><rect x="334" y="350" width="62" height="130"/><rect x="404" y="310" width="46" height="170"/><rect x="458" y="380" width="80" height="100"/><rect x="546" y="290" width="40" height="190"/><rect x="594" y="360" width="56" height="120"/><rect x="660" y="330" width="44" height="150"/><rect x="712" y="390" width="90" height="90"/><rect x="810" y="350" width="40" height="130"/><rect x="860" y="400" width="120" height="80"/><rect x="990" y="370" width="50" height="110"/><rect x="1050" y="410" width="390" height="70"/>
+    </g>
+    <g fill="#ffcf6b" opacity=".35"><rect x="300" y="270" width="4" height="4"/><rect x="312" y="300" width="4" height="4"/><rect x="128" y="330" width="4" height="4"/><rect x="556" y="320" width="4" height="4"/><rect x="414" y="340" width="4" height="4"/><rect x="672" y="360" width="4" height="4"/></g>
+    <rect y="478" width="1440" height="34" fill="#0d2436"/>
+    <path d="M60 492h140M420 498h90M760 490h160M1160 500h120" stroke="#5fd4ff" stroke-opacity=".18" stroke-width="2"/>
+    <rect y="510" width="1440" height="250" fill="#0f2a27"/>
+    <rect y="640" width="1440" height="24" fill="#1a3442"/><rect y="664" width="1440" height="96" fill="#0b1820"/>
+    <path d="M0 712h1440" stroke="#ffcf6b" stroke-opacity=".25" stroke-width="3" stroke-dasharray="40 36"/>
+    <g><rect x="744" y="520" width="12" height="120" fill="#1a2c24"/><circle cx="750" cy="500" r="54" fill="#143a2f"/><circle cx="722" cy="530" r="38" fill="#174235"/><circle cx="782" cy="526" r="36" fill="#113228"/></g>
+    <polygon points="868,452 700,640 960,640" fill="url(#cone)" class="sweep" style="transform-origin:868px 452px"/>
+    <polygon points="1192,452 1080,640 1360,640" fill="url(#cone)" class="sweep" style="transform-origin:1192px 452px;animation-delay:-3s"/>
+    <circle cx="1036" cy="560" r="90" fill="url(#porch)"/>
+    <rect x="860" y="436" width="340" height="204" fill="#223f56"/>
+    <rect x="1100" y="436" width="100" height="204" fill="#1b344a"/>
+    <polygon points="832,440 1030,318 1228,440" fill="#2c516e"/>
+    <polygon points="1030,318 1228,440 1160,440" fill="#24465f"/>
+    <path d="M832 440 1030 318 1228 440" fill="none" stroke="#3f6b8c" stroke-width="3"/>
+    <g fill="#ffcf6b"><rect x="890" y="470" width="62" height="52" rx="3"/><rect x="1110" y="470" width="62" height="52" rx="3" opacity=".75"/><rect x="890" y="560" width="62" height="52" rx="3"/><rect x="1010" y="376" width="40" height="38" rx="3" opacity=".9"/></g>
+    <g stroke="#223f56" stroke-width="3"><path d="M921 470v52M890 496h62M1141 470v52M1110 496h62M921 560v52M890 586h62"/></g>
+    <rect x="1008" y="540" width="56" height="100" rx="3" fill="#152a39"/><circle cx="1052" cy="592" r="3" fill="#ffcf6b"/>
+    <rect x="1072" y="574" width="9" height="16" rx="2" fill="#0b1620"/><circle cx="1076.5" cy="580" r="2.2" fill="#5fd4ff" class="blink"/>
+    <g><rect x="856" y="442" width="26" height="14" rx="4" fill="#e6eef4"/><circle cx="866" cy="451" r="4" fill="#0b1620"/><circle cx="878" cy="446" r="1.8" fill="#ff7a5c" class="blink"/></g>
+    <g><rect x="1180" y="442" width="26" height="14" rx="4" fill="#e6eef4"/><circle cx="1196" cy="451" r="4" fill="#0b1620"/><circle cx="1184" cy="446" r="1.8" fill="#ff7a5c" class="blink"/></g>
+    <rect x="1000" y="640" width="72" height="24" fill="#2a4555"/>
+  </svg>
+  <div class="hero-copy">
+    <h1>Your home and business, wired right.</h1>
+    <p class="lede">Security cameras, structured cabling, smart home, access control and TV mounting across Hudson County and North Jersey. Installed clean, configured properly, explained in plain words.</p>
+    <div class="cta-row"><a class="btn" href="#quote">Get a free quote</a><a class="btn ghost" href="#planner">Plan your cameras</a></div>
+    <div class="trust">
+      <span><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L10 14.8 4.8 17.6l1-5.8L1.5 7.7l5.9-.8z" fill="#ffcf6b"/></svg>5.0 on Google</span>
+      <span><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10.5 8 15l9-10" fill="none" stroke="#5fd4ff" stroke-width="2.4" stroke-linecap="round"/></svg>Homes &amp; small businesses</span>
+      <span><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10.5 8 15l9-10" fill="none" stroke="#5fd4ff" stroke-width="2.4" stroke-linecap="round"/></svg>Owner on every job</span>
+    </div>
+  </div>
+</header>
+
+<style>
+.install{position:relative;height:540vh;background:var(--band)}
+.pin{position:sticky;top:64px;height:calc(100svh - 64px);display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:center;padding:20px max(5vw,16px);max-width:1440px;margin:0 auto}
+.stage{position:relative;height:100%;max-height:640px;border-radius:20px;overflow:hidden;background:#0b1926;border:1px solid var(--line)}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.steps h2{font-size:clamp(28px,3vw,40px)}
+.steps ol{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:8px}
+.steps li{padding:14px 16px;border-radius:14px;border:1px solid transparent;color:var(--mut);transition:background .35s,border-color .35s,color .35s}
+.steps li b{display:flex;align-items:center;gap:10px;color:var(--ink);font-family:Archivo,sans-serif;font-stretch:112%;font-size:18px}
+.steps li b i{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none;transition:background .35s,box-shadow .35s}
+.steps li p{font-size:15px;margin-top:4px;padding-left:20px}
+.steps li.act{background:var(--panel);border-color:var(--line);color:#c6d5e0}
+.steps li.act b i,.steps li.done b i{background:var(--sig);box-shadow:0 0 0 4px #5fd4ff33}
+.bar{height:4px;border-radius:4px;background:var(--line);margin-top:18px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--sig);transform-origin:left;transform:scaleX(var(--p,1))}
+/* scene states: base = fully installed (no JS); script removes classes */
+.scene .cab{fill:none;stroke:var(--sig);stroke-width:3;stroke-linecap:round;stroke-dasharray:1;filter:drop-shadow(0 0 3px #5fd4ff)}
+.scene .led{fill:#2a4a60}.scene.on0 .led{fill:var(--sig)}
+.scene .cam,.scene .cone,.scene .glow,.scene .tv,.scene .ring,.scene .ok{opacity:0;transition:opacity .6s,transform .6s}
+.scene.on1 .cam,.scene.on1 .cone{opacity:1}
+.scene.on2 .glow{opacity:1}.scene.on2 .ring{opacity:1}
+.scene .keyled{fill:var(--warn);transition:fill .4s}.scene.on3 .keyled{fill:#5ff0a8}
+.scene .bolt{transition:transform .5s}.scene.on3 .bolt{transform:translateX(-10px)}
+.scene.on3 .ok{opacity:1}
+.scene.on4 .tv{opacity:1}
+.scene .cone{transform-box:view-box}
+.scene.on1 .cone{animation:sweep 5s ease-in-out infinite alternate}
+@media(max-width:900px){
+ .install{height:600vh}
+ .pin{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:center;gap:16px;padding-block:12px}
+ .stage{height:auto;aspect-ratio:800/560;max-height:none}
+ .steps h2{display:none}.steps ol{margin:0}
+ .steps li{display:none}.steps li.act{display:block}
+}
+</style>
+<section class="install" id="install" aria-labelledby="install-h">
+  <div class="pin">
+    <div class="stage">
+      <svg class="scene on0 on1 on2 on3 on4" id="scene" viewBox="0 0 800 560" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Cutaway of a two-storey house showing cabling, cameras, smart lights, door access and a mounted TV">
+        <defs>
+          <radialGradient id="lamp"><stop offset="0" stop-color="#ffcf6b" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>
+          <linearGradient id="cone2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd4ff" stop-opacity=".42"/><stop offset="1" stop-color="#5fd4ff" stop-opacity="0"/></linearGradient>
+          <linearGradient id="tvg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7fb0"/><stop offset="1" stop-color="#5fd4ff"/></linearGradient>
+        </defs>
+        <rect width="800" height="560" fill="#0b1926"/>
+        <g fill="#15304a"><rect x="0" y="420" width="40" height="80"/><rect x="44" y="380" width="30" height="120"/><rect x="690" y="400" width="50" height="100"/><rect x="744" y="360" width="56" height="140"/></g>
+        <rect y="500" width="800" height="60" fill="var(--grass)"/>
+        <polygon class="cone" points="146,196 30,500 150,500" fill="url(#cone2)" style="transform-origin:146px 196px"/>
+        <polygon class="cone" points="654,196 650,500 790,500" fill="url(#cone2)" style="transform-origin:654px 196px;animation-delay:-2.5s"/>
+        <polygon class="cone" points="652,402 680,500 800,500" fill="url(#cone2)" style="transform-origin:652px 402px;animation-delay:-1s"/>
+        <polygon points="132,174 400,64 668,174" fill="#24435a"/><polygon points="400,64 668,174 600,174" fill="#1d384d"/>
+        <rect x="160" y="172" width="480" height="328" fill="#1c374c"/>
+        <rect x="168" y="180" width="228" height="146" fill="#21405a"/><rect x="404" y="180" width="228" height="146" fill="#1f3d55"/>
+        <rect x="168" y="334" width="288" height="166" fill="#21405a"/><rect x="464" y="334" width="168" height="166" fill="#1f3d55"/>
+        <circle class="glow" cx="282" cy="200" r="90" fill="url(#lamp)"/><circle class="glow" cx="518" cy="200" r="90" fill="url(#lamp)"/><circle class="glow" cx="312" cy="354" r="100" fill="url(#lamp)"/><circle class="glow" cx="548" cy="354" r="80" fill="url(#lamp)"/>
+        <g fill="#355b78"><rect x="276" y="180" width="12" height="6"/><rect x="512" y="180" width="12" height="6"/><rect x="306" y="334" width="12" height="6"/><rect x="542" y="334" width="12" height="6"/></g>
+        <rect x="190" y="270" width="46" height="56" rx="4" fill="#0f2233" stroke="#36607e" stroke-width="2"/>
+        <g class="led"><rect x="198" y="280" width="30" height="5" rx="2"/><rect x="198" y="292" width="30" height="5" rx="2"/><rect x="198" y="304" width="30" height="5" rx="2"/></g>
+        <rect x="262" y="290" width="100" height="8" fill="#355b78"/><rect x="290" y="258" width="46" height="30" rx="3" fill="#0f2233" stroke="#36607e" stroke-width="2"/>
+        <rect x="430" y="276" width="150" height="34" rx="6" fill="#2b4e6a"/><rect x="430" y="264" width="40" height="18" rx="5" fill="#3a6585"/>
+        <path d="M470 500 470 478 492 478 492 456 514 456 514 434 536 434 536 412 558 412 558 390 580 390 580 334" fill="none" stroke="#355b78" stroke-width="6"/>
+        <rect x="596" y="398" width="40" height="102" rx="3" fill="#13283a" stroke="#36607e" stroke-width="2"/>
+        <rect class="bolt" x="602" y="446" width="14" height="5" rx="2" fill="#a9bccb"/>
+        <rect x="574" y="424" width="14" height="22" rx="3" fill="#0b1620" stroke="#36607e" stroke-width="1.5"/><circle class="keyled" cx="581" cy="430" r="3"/>
+        <g class="ok"><rect x="520" y="372" width="62" height="22" rx="11" fill="#5ff0a8"/><text x="551" y="387" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" font-weight="600" fill="#08261a">Unlocked</text></g>
+        <circle cx="420" cy="402" r="9" fill="#0f2233" stroke="#a9bccb" stroke-width="2"/><circle class="ring" cx="420" cy="402" r="16" fill="none" stroke="#ffcf6b" stroke-width="2"/>
+        <rect x="190" y="458" width="150" height="34" rx="10" fill="#2b4e6a"/><rect x="190" y="446" width="26" height="46" rx="8" fill="#325a79"/><rect x="314" y="446" width="26" height="46" rx="8" fill="#325a79"/>
+        <g class="tv"><rect x="240" y="372" width="124" height="70" rx="4" fill="#0b1620" stroke="#4a7697" stroke-width="2"/><rect x="246" y="378" width="112" height="58" rx="2" fill="url(#tvg)" opacity=".85"/><path d="M262 420l22-18 16 12 18-16 22 22" fill="none" stroke="#e6f6ff" stroke-width="2.5" stroke-opacity=".7"/></g>
+        <path class="cab" pathLength="1" d="M213 270V186H150"/>
+        <path class="cab" pathLength="1" d="M236 282H250V190H652"/>
+        <path class="cab" pathLength="1" d="M200 326V360H300V372"/>
+        <path class="cab" pathLength="1" d="M216 326V350H420V393"/>
+        <path class="cab" pathLength="1" d="M226 326V342H581V424"/>
+        <path class="cab" pathLength="1" d="M226 342H660V396"/>
+        <g class="cam"><rect x="128" y="178" width="30" height="16" rx="5" fill="#e6eef4"/><circle cx="140" cy="188" r="4.5" fill="#0b1620"/></g>
+        <g class="cam"><rect x="642" y="178" width="30" height="16" rx="5" fill="#e6eef4"/><circle cx="660" cy="188" r="4.5" fill="#0b1620"/></g>
+        <g class="cam"><rect x="646" y="392" width="12" height="20" rx="3" fill="#e6eef4"/><circle cx="652" cy="400" r="3" fill="#0b1620"/></g>
+      </svg>
+    </div>
+    <div class="steps">
+      <h2 id="install-h">Watch a full install, room by room</h2>
+      <ol id="steps">
+        <li data-i="0"><b><i></i>Structured cabling</b><p>Cat6 runs from one tidy network point to every camera, TV and device. Labeled, tested, hidden in the walls.</p></li>
+        <li data-i="1"><b><i></i>Security cameras</b><p>Placed to cover entrances, driveway and yard. Recording on a local NVR you own, viewable from your phone.</p></li>
+        <li data-i="2"><b><i></i>Smart home</b><p>Lights, thermostat and scenes that work together, set up so the whole family can use them.</p></li>
+        <li data-i="3"><b><i></i>Access control</b><p>Keypads, smart locks and video doorbells. Give codes to family or staff and take them back anytime.</p></li>
+        <li data-i="4"><b><i></i>TV mounting</b><p>Level, anchored into studs, cables concealed. Soundbar and streaming box set up before I leave.</p></li>
+      </ol>
+      <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.biz{background:var(--bg)}
+.street{margin-top:36px;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#0b1926}
+.street svg{display:block;width:100%;height:auto}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,36px);margin-top:28px}
+.cols h3{display:flex;align-items:center;gap:10px}
+.cols h3 i{width:12px;height:12px;border-radius:3px;flex:none}
+.cols p{color:var(--mut);margin-top:8px;font-size:15px}
+.cols ul{margin:10px 0 0;padding-left:18px;color:#c6d5e0;font-size:15px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+</style>
+<section class="band biz" id="business" aria-labelledby="biz-h">
+  <div class="wrap">
+    <h2 id="biz-h">Homes, and the shop on the corner too</h2>
+    <p class="lede">The same careful work for small local businesses: storefronts, restaurants, salons and offices. Nothing oversized, just systems sized to how you actually run the place.</p>
+    <div class="street">
+      <svg viewBox="0 0 1200 360" role="img" aria-label="Street with a house, a corner shop and a small office, each covered by cameras">
+        <defs><linearGradient id="c3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd4ff" stop-opacity=".38"/><stop offset="1" stop-color="#5fd4ff" stop-opacity="0"/></linearGradient></defs>
+        <rect width="1200" height="360" fill="#0c1b28"/>
+        <g fill="#132b40"><rect x="0" y="120" width="70" height="170"/><rect x="380" y="90" width="60" height="200"/><rect x="760" y="70" width="60" height="220"/><rect x="1130" y="110" width="70" height="180"/></g>
+        <rect y="290" width="1200" height="70" fill="#14303d"/><path d="M0 330h1200" stroke="#ffcf6b" stroke-opacity=".25" stroke-width="3" stroke-dasharray="40 36"/>
+        <polygon points="130,140 40,290 190,290" fill="url(#c3)"/><polygon points="318,140 270,290 400,290" fill="url(#c3)"/>
+        <rect x="120" y="150" width="210" height="140" fill="#223f56"/><polygon points="100,154 225,80 350,154" fill="#2c516e"/>
+        <g fill="#ffcf6b"><rect x="146" y="180" width="44" height="36" rx="2"/><rect x="262" y="180" width="44" height="36" rx="2" opacity=".8"/></g>
+        <rect x="206" y="226" width="38" height="64" rx="2" fill="#152a39"/>
+        <rect x="116" y="146" width="20" height="11" rx="3" fill="#e6eef4"/><rect x="314" y="146" width="20" height="11" rx="3" fill="#e6eef4"/>
+        <polygon points="508,150 470,290 620,290" fill="url(#c3)"/><polygon points="700,150 600,290 740,290" fill="url(#c3)"/>
+        <rect x="490" y="110" width="230" height="180" fill="#2a3f52"/>
+        <rect x="490" y="104" width="230" height="16" fill="#344e66"/>
+        <path d="M486 150h238l-14 30H500z" fill="#ff7a5c"/><path d="M510 150v30M540 150v30M570 150v30M600 150v30M630 150v30M660 150v30M690 150v30" stroke="#d65a40" stroke-width="10"/>
+        <rect x="508" y="196" width="120" height="70" fill="#ffcf6b" opacity=".85"/><rect x="644" y="196" width="56" height="94" fill="#152a39"/>
+        <rect x="684" y="236" width="8" height="14" rx="2" fill="#0b1620"/><circle cx="688" cy="241" r="2" fill="#5ff0a8"/>
+        <rect x="496" y="134" width="20" height="11" rx="3" fill="#e6eef4"/><rect x="692" y="134" width="20" height="11" rx="3" fill="#e6eef4"/>
+        <polygon points="878,120 840,290 990,290" fill="url(#c3)"/><polygon points="1072,120 990,290 1120,290" fill="url(#c3)"/>
+        <rect x="860" y="90" width="230" height="200" fill="#1e3a50"/>
+        <g fill="#5fd4ff" opacity=".28"><rect x="876" y="108" width="62" height="44"/><rect x="944" y="108" width="62" height="44"/><rect x="1012" y="108" width="62" height="44"/><rect x="876" y="160" width="62" height="44"/><rect x="1012" y="160" width="62" height="44"/></g>
+        <rect x="944" y="160" width="62" height="44" fill="#ffcf6b" opacity=".8"/>
+        <rect x="944" y="222" width="62" height="68" fill="#152a39"/><rect x="1014" y="240" width="9" height="16" rx="2" fill="#0b1620"/><circle cx="1018.5" cy="246" r="2" fill="#5ff0a8"/>
+        <rect x="866" y="106" width="20" height="11" rx="3" fill="#e6eef4"/><rect x="1064" y="106" width="20" height="11" rx="3" fill="#e6eef4"/>
+      </svg>
+    </div>
+    <div class="cols">
+      <div><h3><i style="background:var(--sig)"></i>Homes</h3><p>Families, landlords and multi-unit buildings.</p><ul><li>Cameras with phone viewing</li><li>Wi-Fi that reaches every room</li><li>Video doorbell and smart locks</li></ul></div>
+      <div><h3><i style="background:var(--warn)"></i>Shops &amp; restaurants</h3><p>Storefronts that need to see the register, the door and the back.</p><ul><li>Cameras over register and entry</li><li>Separate guest and business Wi-Fi</li><li>Back door keypad for staff</li></ul></div>
+      <div><h3><i style="background:var(--lamp)"></i>Small offices</h3><p>Teams of a few people up to a full floor.</p><ul><li>Network cabling and patch panel</li><li>Door access by code or card</li><li>Conference room TV setup</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.plan{background:var(--band)}
+.pgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);margin-top:32px;align-items:start}
+.board{position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#0b1926;touch-action:none}
+.board svg{display:block;width:100%;height:auto;user-select:none}
+.board .camg{cursor:grab}.board .camg:active{cursor:grabbing}
+.board .handle{cursor:crosshair}
+.result{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px;display:grid;gap:18px}
+.big{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:clamp(48px,6vw,72px);line-height:1;color:var(--sig);font-variant-numeric:tabular-nums}
+.big small{font-size:17px;color:var(--mut);font-family:Inter,sans-serif;font-weight:500;margin-left:8px}
+.zones{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px}
+.zones li{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:#0f2233}
+.zones li span:last-child{font-weight:600;white-space:nowrap}
+.zones .y{color:#5ff0a8}.zones .n{color:var(--warn)}
+.ctrl{display:grid;gap:10px}
+.ctrl label{font-size:14px;color:var(--mut)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.tools button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#0f2233;color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--sig);background:#173a52;color:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tools button:hover,.seg button:hover{border-color:var(--sig)}
+input[type=range]{width:100%;accent-color:var(--sig);height:28px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mut);margin-top:10px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:50%;flex:none}
+@media(max-width:900px){.pgrid{grid-template-columns:1fr}}
+</style>
+<section class="band plan" id="planner" aria-labelledby="plan-h">
+  <div class="wrap">
+    <h2 id="plan-h">Plan your cameras before I arrive</h2>
+    <p class="lede">Drag a camera to move it, drag its small dot to aim it. Orange dots are spots no camera sees. When it looks right, send the plan with your quote request.</p>
+    <div class="pgrid">
+      <div>
+        <div class="board" id="board">
+          <svg id="lot" viewBox="0 0 640 420" role="img" aria-label="Top view of a house lot with camera coverage">
+            <rect width="640" height="420" fill="#0b1926"/>
+            <rect x="20" y="20" width="600" height="370" rx="6" fill="#10302b"/>
+            <rect x="0" y="390" width="640" height="30" fill="#14303d"/>
+            <rect x="380" y="290" width="70" height="100" fill="#2a4555"/>
+            <rect x="270" y="290" width="30" height="100" fill="#2a4555"/>
+            <path d="M20 20h600" stroke="#355b78" stroke-width="4" stroke-dasharray="8 6"/>
+            <g id="blind"></g>
+            <g id="cones"></g>
+            <rect x="200" y="120" width="250" height="170" fill="#2c516e" stroke="#3f6b8c" stroke-width="3"/>
+            <path d="M200 120 325 205 450 120M200 290 325 205 450 290" stroke="#3f6b8c" stroke-width="2" fill="none"/>
+            <g id="zoneMarks"></g>
+            <g id="cams"></g>
+            <text x="325" y="410" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" fill="#a9bccb">Street</text>
+          </svg>
+        </div>
+        <div class="tools">
+          <button type="button" id="add">Add camera</button>
+          <button type="button" id="del">Remove selected</button>
+          <button type="button" data-preset="2">2-camera starter</button>
+          <button type="button" data-preset="4">4-camera full</button>
+        </div>
+        <div class="legend"><span><i style="background:#5fd4ff"></i>Camera view</span><span><i style="background:#ff7a5c"></i>Blind spot</span><span><i style="background:#ffcf6b"></i>Key spot</span></div>
+      </div>
+      <div class="result" aria-live="polite">
+        <div><div class="big"><span id="pct">0</span>%<small>of the yard covered</small></div><p class="note" id="camcount" style="margin-top:6px"></p></div>
+        <ul class="zones" id="zones"></ul>
+        <div class="ctrl">
+          <label for="aim">Aim of selected camera</label>
+          <input type="range" id="aim" min="0" max="359" value="90">
+          <span class="note" id="lenslabel">Lens</span>
+          <div class="seg" id="lens" role="group" aria-labelledby="lenslabel">
+            <button type="button" data-l="wide" aria-pressed="false">Wide</button>
+            <button type="button" data-l="std" aria-pressed="true">Standard</button>
+            <button type="button" data-l="tele" aria-pressed="false">Long range</button>
+          </div>
+        </div>
+        <button class="btn" type="button" id="sendplan">Send this plan with my quote</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.proof{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.ba{position:relative;aspect-ratio:16/10;border-radius:20px;overflow:hidden;border:1px solid var(--line);--x:50%}
+.ba svg{position:absolute;inset:0;width:100%;height:100%}
+.ba .after{clip-path:inset(0 0 0 var(--x))}
+.ba .divider{position:absolute;top:0;bottom:0;left:var(--x);width:3px;background:var(--ink);transform:translateX(-50%);pointer-events:none}
+.ba .divider::after{content:"";position:absolute;top:50%;left:50%;width:40px;height:40px;border-radius:50%;background:var(--ink);transform:translate(-50%,-50%);box-shadow:0 0 0 6px #0a162299}
+.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.tag{position:absolute;top:14px;padding:4px 12px;border-radius:999px;background:#0a1622cc;font-size:14px;font-weight:600;pointer-events:none}
+.stars{display:flex;gap:4px;margin-top:18px}
+@media(max-width:820px){.proof{grid-template-columns:1fr}}
+</style>
+<section class="band" aria-labelledby="proof-h">
+  <div class="wrap proof">
+    <div>
+      <div class="ba" id="ba">
+        <svg viewBox="0 0 800 500" aria-hidden="true">
+          <rect width="800" height="500" fill="#3a3a40"/><rect y="420" width="800" height="80" fill="#2b2b30"/>
+          <rect x="300" y="380" width="120" height="44" rx="6" fill="#1b1b1f"/><g fill="#7cff9a"><circle cx="320" cy="402" r="3"/><circle cx="336" cy="402" r="3"/></g>
+          <g fill="none" stroke-width="5" stroke-linecap="round">
+            <path d="M330 380C250 300 420 260 330 180S120 120 160 40" stroke="#4f8fd6"/><path d="M350 380c80-90-70-140 40-220s180-60 120-160" stroke="#e8e8e8"/><path d="M380 380c-40-120 200-80 160-220" stroke="#ff9a62"/><path d="M400 400c120 40 140-100 260-40s60 200 140 140" stroke="#ffd94d"/><path d="M320 400c-140 60-200-40-320 20" stroke="#9bd36a"/><path d="M360 380c-10-60 90-70 40-130s-130-30-90-90" stroke="#e8e8e8"/><path d="M410 424c40 40 160 20 220 60" stroke="#4f8fd6"/>
+          </g>
+        </svg>
+        <svg class="after" viewBox="0 0 800 500" aria-hidden="true">
+          <rect width="800" height="500" fill="#1c374c"/><rect y="420" width="800" height="80" fill="#152b3b"/>
+          <rect x="250" y="70" width="300" height="290" rx="10" fill="#0f2233" stroke="#36607e" stroke-width="3"/>
+          <rect x="270" y="96" width="260" height="46" rx="4" fill="#173a52"/>
+          <g fill="#0b1620"><rect x="282" y="108" width="14" height="12"/><rect x="302" y="108" width="14" height="12"/><rect x="322" y="108" width="14" height="12"/><rect x="342" y="108" width="14" height="12"/><rect x="362" y="108" width="14" height="12"/><rect x="382" y="108" width="14" height="12"/><rect x="402" y="108" width="14" height="12"/><rect x="422" y="108" width="14" height="12"/><rect x="442" y="108" width="14" height="12"/><rect x="462" y="108" width="14" height="12"/><rect x="482" y="108" width="14" height="12"/><rect x="502" y="108" width="14" height="12"/></g>
+          <g fill="none" stroke="#5fd4ff" stroke-width="3"><path d="M289 120v40h-20M309 120v46M329 120v46M349 120v46M369 120v46M389 120v46"/></g>
+          <g fill="none" stroke="#ffcf6b" stroke-width="3"><path d="M409 120v46M429 120v46M449 120v46M469 120v46M489 120v46M509 120v40h20"/></g>
+          <rect x="270" y="168" width="260" height="10" rx="3" fill="#2b4e6a"/>
+          <rect x="270" y="196" width="260" height="46" rx="4" fill="#173a52"/><g fill="#5fd4ff"><circle cx="290" cy="219" r="4"/><circle cx="306" cy="219" r="4"/><circle cx="322" cy="219" r="4"/></g>
+          <rect x="270" y="258" width="260" height="80" rx="4" fill="#173a52"/><rect x="290" y="276" width="110" height="44" rx="3" fill="#0b1620"/><circle cx="500" cy="298" r="6" fill="#5ff0a8"/>
+          <path d="M400 360v60" stroke="#36607e" stroke-width="10"/>
+        </svg>
+        <span class="tag" style="left:14px">Before</span><span class="tag" style="right:14px">After</span>
+        <div class="divider"></div>
+        <input type="range" id="baRange" min="0" max="100" value="50" aria-label="Compare before and after">
+      </div>
+      <p class="note" style="margin-top:10px">Illustration. Swap in real photos from your jobs here.</p>
+    </div>
+    <div>
+      <h2 id="proof-h">Clean work you can see behind the wall</h2>
+      <p class="lede">Every cable labeled, every port documented, every system tested in front of you. When the job is done you get the logins, a map of what went where, and a quick walkthrough.</p>
+      <div class="stars" aria-label="Rated 5 out of 5 on Google"><svg width="120" height="22" viewBox="0 0 120 22" aria-hidden="true"><g fill="#ffcf6b"><path id="st" d="m11 1 3 6.2 6.8.9-5 4.7 1.2 6.7L11 16.3 5 19.5l1.2-6.7-5-4.7 6.8-.9z"/><use href="#st" x="24"/><use href="#st" x="48"/><use href="#st" x="72"/><use href="#st" x="96"/></g></svg></div>
+      <p class="note" style="margin-top:6px">5.0 on Google. Real reviews will be embedded here.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.about{background:var(--band)}
+.agrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,4vw,56px);align-items:center}
+.photo{aspect-ratio:4/5;border-radius:20px;background:repeating-linear-gradient(135deg,#132a3d 0 14px,#11263a 14px 28px);border:1px dashed var(--line);display:grid;place-items:center;color:var(--mut);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px}
+.facts div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.facts b{display:block;font-family:Archivo,sans-serif;font-stretch:112%;font-size:18px}
+.facts span{color:var(--mut);font-size:14px}
+@media(max-width:820px){.agrid{grid-template-columns:1fr}.photo{aspect-ratio:16/10}}
+</style>
+<section class="band about" id="about" aria-labelledby="about-h">
+  <div class="wrap agrid">
+    <div class="photo">Your photo on a job</div>
+    <div>
+      <h2 id="about-h">A field tech who also writes code</h2>
+      <p class="lede">I'm Wari, owner of Hudson Smart Installs. I studied engineering in Ecuador, I'm finishing a Computer Science degree, and I've spent years pulling cable, installing equipment and configuring networks. That mix is why the systems I install are tidy, secure and set up the right way, not just mounted on a wall.</p>
+      <div class="facts">
+        <div><b>Networking first</b><span>Cameras and smart devices on a properly set up network</span></div>
+        <div><b>One person, start to finish</b><span>The person who quotes is the person who installs</span></div>
+        <div><b>Local</b><span>Based in Hudson County</span></div>
+        <div><b>Explained clearly</b><span>English and Spanish</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(20px,4vw,56px)}
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:600;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:28px}
+summary::after{content:"+";color:var(--sig);font-size:22px;line-height:1}
+details[open] summary::after{content:"\2212"}
+details p{color:var(--mut);margin-top:10px;max-width:66ch}
+.areas{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.areas span{padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;white-space:nowrap}
+@media(max-width:820px){.faq{grid-template-columns:1fr}}
+</style>
+<section class="band" id="faq" aria-labelledby="faq-h">
+  <div class="wrap faq">
+    <div>
+      <h2 id="faq-h">Questions people ask</h2>
+      <p class="lede">Where I work most often:</p>
+      <div class="areas"><span>Union City</span><span>Jersey City</span><span>Hoboken</span><span>West New York</span><span>North Bergen</span><span>Weehawken</span><span>Bayonne</span><span>Secaucus</span></div>
+      <p class="note" style="margin-top:10px">Sample list. Match it to your service map.</p>
+    </div>
+    <div>
+      <details open><summary>Do you work with small businesses?</summary><p>Yes. Storefronts, restaurants, salons and small offices: cameras, network cabling, Wi-Fi and door access sized to the space.</p></details>
+      <details><summary>Can I watch my cameras from my phone?</summary><p>Yes. I set up the app on your phone during the install and show you how to review recordings and share access with family or staff.</p></details>
+      <details><summary>Do you supply the equipment, or can I buy my own?</summary><p>Either works. I can recommend and supply gear that fits your budget, or install equipment you already bought after checking that it's compatible.</p></details>
+      <details><summary>Do I need a monthly subscription?</summary><p>Not necessarily. Many systems record locally to a recorder you own, with no monthly fee. If you want cloud storage, we'll go over the options.</p></details>
+      <details><summary>How long does an install take?</summary><p>It depends on the size of the job. Your quote includes the expected timeline so you can plan around it.</p></details>
+    </div>
+  </div>
+</section>
+
+<style>
+.quote{background:linear-gradient(180deg,var(--band),#0b1a28)}
+.qgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,4vw,56px);align-items:start}
+form{display:grid;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,28px)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.f{display:grid;gap:6px}
+.f label,fieldset legend{font-size:14px;color:#c6d5e0}
+input[type=text],input[type=tel],input[type=email],textarea{font:16px Inter,sans-serif;color:var(--ink);background:#0f2233;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:48px;width:100%}
+textarea{min-height:110px;resize:vertical}
+input:focus,textarea:focus{border-color:var(--sig);outline:none}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+fieldset legend{margin-bottom:8px}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#0f2233;cursor:pointer;font-size:15px}
+.chk input{accent-color:var(--sig);width:18px;height:18px}
+.sent{display:none;padding:14px;border-radius:12px;background:#123a2c;color:#bff5d9}
+@media(max-width:820px){.qgrid{grid-template-columns:1fr}}
+@media(max-width:480px){.two{grid-template-columns:1fr}}
+</style>
+<section class="band quote" id="quote" aria-labelledby="q-h">
+  <div class="wrap qgrid">
+    <div>
+      <h2 id="q-h">Tell me about your place</h2>
+      <p class="lede">A few details and I'll get back to you with a clear quote. No pressure, no upsell.</p>
+    </div>
+    <form id="qform" novalidate>
+      <div class="two">
+        <div class="f"><label for="q-name">Name</label><input type="text" id="q-name" autocomplete="name" required></div>
+        <div class="f"><label for="q-phone">Phone</label><input type="tel" id="q-phone" autocomplete="tel"></div>
+        <div class="f"><label for="q-email">Email</label><input type="email" id="q-email" autocomplete="email"></div>
+        <div class="f"><label for="q-town">Town</label><input type="text" id="q-town" autocomplete="address-level2"></div>
+      </div>
+      <fieldset><legend>What do you need?</legend>
+        <label class="chk"><input type="checkbox" id="s-cam" value="Cameras">Cameras</label>
+        <label class="chk"><input type="checkbox" id="s-cab" value="Cabling">Cabling &amp; Wi-Fi</label>
+        <label class="chk"><input type="checkbox" id="s-smart" value="Smart home">Smart home</label>
+        <label class="chk"><input type="checkbox" id="s-acc" value="Access control">Access control</label>
+        <label class="chk"><input type="checkbox" id="s-tv" value="TV mounting">TV mounting</label>
+      </fieldset>
+      <div class="f"><label for="q-msg">Details</label><textarea id="q-msg" placeholder="Home or business, size of the space, anything you already have"></textarea></div>
+      <button class="btn" type="submit" style="justify-self:start">Request my quote</button>
+      <p class="sent" id="sent" role="status">Prototype: the form isn't connected yet. On the live site this goes straight to your inbox.</p>
+    </form>
+  </div>
+</section>
+
+<style>
+footer{padding:36px max(5vw,16px);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;color:var(--mut);font-size:15px}
+</style>
+<footer>
+  <span>Hudson Smart Installs LLC · Low-voltage installs in Hudson County &amp; North Jersey</span>
+  <span>hudsonsmartinstalls.com</span>
+</footer>
+
+<script>
+{
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Pinned install scene ---------- */
+const sec = document.getElementById('install');
+const scene = document.getElementById('scene');
+const items = [...document.querySelectorAll('#steps li')];
+const cables = [...scene.querySelectorAll('.cab')];
+const bar = document.getElementById('bar');
+const STEPS = 5;
+let lastStep = -2;
+function updateScene(){
+  const r = sec.getBoundingClientRect();
+  const span = sec.offsetHeight - innerHeight;
+  const p = Math.min(1, Math.max(0, -r.top / Math.max(1, span)));
+  const step = Math.min(STEPS - 1, Math.floor(p * STEPS));
+  const cableP = Math.min(1, p * STEPS * 1.15);
+  cables.forEach((c, i) => {
+    const local = Math.min(1, Math.max(0, cableP * 1.4 - i * 0.08));
+    c.style.strokeDashoffset = String(1 - local);
+  });
+  bar.style.setProperty('--p', p.toFixed(3));
+  if (step !== lastStep){
+    for (let i = 0; i < STEPS; i++) scene.classList.toggle('on' + i, i <= step);
+    items.forEach((li, i) => { li.classList.toggle('act', i === step); li.classList.toggle('done', i < step); });
+    lastStep = step;
+  }
+}
+if (!reduce){
+  addEventListener('scroll', () => requestAnimationFrame(updateScene), {passive:true});
+  addEventListener('resize', updateScene);
+  updateScene();
+} else {
+  items.forEach(li => li.classList.add('act'));
+}
+
+/* ---------- Camera planner ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const lot = document.getElementById('lot');
+const LOT = {x:20, y:20, w:600, h:370};
+const HOUSE = {x:200, y:120, w:250, h:170};
+const LENS = {wide:{fov:110, r:160}, std:{fov:80, r:220}, tele:{fov:46, r:320}};
+const ZONES = [
+  {n:'Front door', x:285, y:305},
+  {n:'Driveway', x:415, y:350},
+  {n:'Backyard', x:325, y:65},
+  {n:'Left side gate', x:110, y:205},
+  {n:'Right side', x:540, y:205},
+  {n:'Sidewalk', x:150, y:375}
+];
+const PRESETS = {
+  2: [{x:194, y:296, a:25, l:'wide'}, {x:456, y:114, a:205, l:'wide'}],
+  4: [{x:194, y:296, a:40, l:'wide'}, {x:456, y:296, a:110, l:'wide'}, {x:194, y:114, a:225, l:'wide'}, {x:456, y:114, a:300, l:'wide'}]
+};
+let cams = PRESETS[2].map(c => ({...c}));
+let sel = 0;
+
+const segs = [[HOUSE.x,HOUSE.y,HOUSE.x+HOUSE.w,HOUSE.y],[HOUSE.x+HOUSE.w,HOUSE.y,HOUSE.x+HOUSE.w,HOUSE.y+HOUSE.h],[HOUSE.x,HOUSE.y+HOUSE.h,HOUSE.x+HOUSE.w,HOUSE.y+HOUSE.h],[HOUSE.x,HOUSE.y,HOUSE.x,HOUSE.y+HOUSE.h]];
+function hit(ox, oy, dx, dy){
+  let best = Infinity;
+  for (const [x1,y1,x2,y2] of segs){
+    const ex = x2-x1, ey = y2-y1, den = dx*ey - dy*ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((x1-ox)*ey - (y1-oy)*ex) / den;
+    const u = ((x1-ox)*dy - (y1-oy)*dx) / den;
+    if (t > 0.5 && u >= 0 && u <= 1 && t < best) best = t;
+  }
+  return best;
+}
+function visible(c, px, py){
+  const L = LENS[c.l], dx = px-c.x, dy = py-c.y, d = Math.hypot(dx, dy);
+  if (d > L.r || d < 1) return d < 1;
+  let diff = (Math.atan2(dy, dx) * 180 / Math.PI - c.a) % 360;
+  if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
+  if (Math.abs(diff) > L.fov / 2) return false;
+  return hit(c.x, c.y, dx/d, dy/d) >= d - 0.5;
+}
+function clampCam(c){
+  c.x = Math.min(LOT.x+LOT.w-4, Math.max(LOT.x+4, c.x));
+  c.y = Math.min(LOT.y+LOT.h-4, Math.max(LOT.y+4, c.y));
+  const inX = c.x > HOUSE.x && c.x < HOUSE.x+HOUSE.w, inY = c.y > HOUSE.y && c.y < HOUSE.y+HOUSE.h;
+  if (inX && inY){
+    const d = [c.x-HOUSE.x, HOUSE.x+HOUSE.w-c.x, c.y-HOUSE.y, HOUSE.y+HOUSE.h-c.y];
+    const m = d.indexOf(Math.min(...d));
+    if (m === 0) c.x = HOUSE.x - 6; else if (m === 1) c.x = HOUSE.x+HOUSE.w+6; else if (m === 2) c.y = HOUSE.y - 6; else c.y = HOUSE.y+HOUSE.h+6;
+  }
+}
+function el(tag, attrs){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+const gCones = document.getElementById('cones'), gCams = document.getElementById('cams'), gBlind = document.getElementById('blind'), gZones = document.getElementById('zoneMarks');
+const pctEl = document.getElementById('pct'), zonesEl = document.getElementById('zones'), countEl = document.getElementById('camcount');
+const aim = document.getElementById('aim'), lensBtns = [...document.querySelectorAll('#lens button')];
+
+function drawPlan(){
+  gCones.replaceChildren(); gCams.replaceChildren(); gBlind.replaceChildren(); gZones.replaceChildren();
+  cams.forEach((c, i) => {
+    const L = LENS[c.l], pts = [[c.x, c.y]], N = 48;
+    for (let k = 0; k <= N; k++){
+      const ang = (c.a - L.fov/2 + L.fov*k/N) * Math.PI / 180, dx = Math.cos(ang), dy = Math.sin(ang);
+      let t = Math.min(L.r, hit(c.x, c.y, dx, dy));
+      const bx = dx > 0 ? (LOT.x+LOT.w-c.x)/dx : dx < 0 ? (LOT.x-c.x)/dx : Infinity;
+      const by = dy > 0 ? (LOT.y+LOT.h+30-c.y)/dy : dy < 0 ? (LOT.y-c.y)/dy : Infinity;
+      t = Math.min(t, bx, by);
+      pts.push([c.x + dx*t, c.y + dy*t]);
+    }
+    gCones.append(el('polygon', {points: pts.map(p => p.join(',')).join(' '), fill: '#5fd4ff', 'fill-opacity': i === sel ? .34 : .2, stroke: '#5fd4ff', 'stroke-opacity': .5}));
+  });
+  let tot = 0, cov = 0; const STEP = 16;
+  for (let y = LOT.y + 8; y < LOT.y + LOT.h; y += STEP){
+    for (let x = LOT.x + 8; x < LOT.x + LOT.w; x += STEP){
+      if (x > HOUSE.x-2 && x < HOUSE.x+HOUSE.w+2 && y > HOUSE.y-2 && y < HOUSE.y+HOUSE.h+2) continue;
+      tot++;
+      if (cams.some(c => visible(c, x, y))) cov++;
+      else gBlind.append(el('circle', {cx:x, cy:y, r:2.6, fill:'#ff7a5c', 'fill-opacity':.75}));
+    }
+  }
+  pctEl.textContent = tot ? Math.round(cov / tot * 100) : 0;
+  zonesEl.innerHTML = '';
+  ZONES.forEach(z => {
+    const ok = cams.some(c => visible(c, z.x, z.y));
+    gZones.append(el('circle', {cx:z.x, cy:z.y, r:7, fill: ok ? '#ffcf6b' : 'none', stroke:'#ffcf6b', 'stroke-width':2.5}));
+    const li = document.createElement('li');
+    const a = document.createElement('span'); a.textContent = z.n;
+    const b = document.createElement('span'); b.className = ok ? 'y' : 'n'; b.textContent = ok ? 'Covered' : 'Blind spot';
+    li.append(a, b); zonesEl.append(li);
+  });
+  cams.forEach((c, i) => {
+    const g = el('g', {class:'camg', 'data-i':i});
+    const hx = c.x + Math.cos(c.a*Math.PI/180)*34, hy = c.y + Math.sin(c.a*Math.PI/180)*34;
+    if (i === sel){
+      g.append(el('line', {x1:c.x, y1:c.y, x2:hx, y2:hy, stroke:'#e6eef4', 'stroke-width':2, 'stroke-dasharray':'4 3'}));
+    }
+    g.append(el('circle', {cx:c.x, cy:c.y, r:16, fill:'transparent'}));
+    g.append(el('circle', {cx:c.x, cy:c.y, r:i === sel ? 11 : 9, fill:'#e6eef4', stroke: i === sel ? '#5fd4ff' : '#0b1620', 'stroke-width':3}));
+    const t = el('text', {x:c.x, y:c.y+4, 'text-anchor':'middle', 'font-size':11, 'font-weight':700, 'font-family':'Inter,sans-serif', fill:'#0b1620'}); t.textContent = i+1; g.append(t);
+    gCams.append(g);
+    if (i === sel){
+      const h = el('circle', {cx:hx, cy:hy, r:9, fill:'#5fd4ff', stroke:'#0b1620', 'stroke-width':2, class:'handle', 'data-h':i});
+      gCams.append(h);
+    }
+  });
+  countEl.textContent = cams.length + (cams.length === 1 ? ' camera' : ' cameras') + ' placed' + (cams.length ? ' · camera ' + (sel+1) + ' selected' : '');
+  const c = cams[sel];
+  if (c){ aim.value = Math.round(((c.a % 360) + 360) % 360); lensBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === c.l))); }
+  aim.disabled = !c;
+}
+
+function toLot(e){ const pt = lot.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(lot.getScreenCTM().inverse()); }
+let drag = null;
+lot.addEventListener('pointerdown', e => {
+  const h = e.target.closest('[data-h]'), g = e.target.closest('.camg');
+  if (h){ drag = {mode:'aim', i:+h.dataset.h}; }
+  else if (g){ sel = +g.dataset.i; const p = toLot(e); drag = {mode:'move', i:sel, ox:p.x - cams[sel].x, oy:p.y - cams[sel].y}; drawPlan(); }
+  else return;
+  lot.setPointerCapture(e.pointerId); e.preventDefault();
+});
+lot.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = toLot(e), c = cams[drag.i];
+  if (drag.mode === 'move'){ c.x = p.x - drag.ox; c.y = p.y - drag.oy; clampCam(c); }
+  else { c.a = Math.atan2(p.y - c.y, p.x - c.x) * 180 / Math.PI; }
+  drawPlan();
+});
+const endDrag = () => { drag = null; };
+lot.addEventListener('pointerup', endDrag); lot.addEventListener('pointercancel', endDrag);
+
+aim.addEventListener('input', () => { if (cams[sel]){ cams[sel].a = +aim.value; drawPlan(); } });
+lensBtns.forEach(b => b.addEventListener('click', () => { if (cams[sel]){ cams[sel].l = b.dataset.l; drawPlan(); } }));
+document.getElementById('add').addEventListener('click', () => {
+  if (cams.length >= 8) return;
+  cams.push({x:120, y:60 + (cams.length % 5) * 60, a:0, l:'std'}); clampCam(cams[cams.length-1]); sel = cams.length - 1; drawPlan();
+});
+document.getElementById('del').addEventListener('click', () => {
+  if (!cams.length) return; cams.splice(sel, 1); sel = Math.max(0, sel - 1); drawPlan();
+});
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => { cams = PRESETS[b.dataset.preset].map(c => ({...c})); sel = 0; drawPlan(); }));
+
+const lensName = {wide:'wide', std:'standard', tele:'long range'};
+document.getElementById('sendplan').addEventListener('click', () => {
+  const covered = ZONES.filter(z => cams.some(c => visible(c, z.x, z.y))).map(z => z.n);
+  const missing = ZONES.filter(z => !covered.includes(z.n)).map(z => z.n);
+  const lines = ['Camera plan: ' + cams.length + ' cameras, about ' + pctEl.textContent + '% of the yard covered.',
+    'Lenses: ' + cams.map((c, i) => (i+1) + ' ' + lensName[c.l]).join(', ') + '.',
+    'Covered: ' + (covered.join(', ') || 'none') + '.'];
+  if (missing.length) lines.push('Still open: ' + missing.join(', ') + '.');
+  const msg = document.getElementById('q-msg');
+  msg.value = lines.join('\n') + (msg.value ? '\n\n' + msg.value : '');
+  document.getElementById('s-cam').checked = true;
+  document.getElementById('quote').scrollIntoView({behavior: reduce ? 'auto' : 'smooth'});
+  setTimeout(() => document.getElementById('q-name').focus({preventScroll:true}), 600);
+});
+drawPlan();
+
+/* ---------- Before / after ---------- */
+const ba = document.getElementById('ba'), baR = document.getElementById('baRange');
+baR.addEventListener('input', () => ba.style.setProperty('--x', baR.value + '%'));
+
+/* ---------- Quote form ---------- */
+document.getElementById('qform').addEventListener('submit', e => {
+  e.preventDefault();
+  document.getElementById('sent').style.display = 'block';
+});
+}
+</script>
+</body>
+</html>

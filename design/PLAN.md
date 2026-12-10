@@ -1,0 +1,269 @@
+# Motion redesign plan
+
+Source of truth for layout and sections: `design/prototype.html`.
+Rules: `AGENTS.md`. Branch: `redesign-motion`.
+
+Scope: the home page (`app/page.tsx`) plus the shared shell (navbar, footer, theme).
+The existing subpages (`/services`, `/it-support`, `/networking-cabling`, `/smart-home-office`,
+`/service-areas`, `/testimonials`, `/about`, `/contact`, legal pages) stay, keep their URLs for SEO,
+and are restyled to the new theme in later, separate commits.
+
+---
+
+## 0. Foundations (first commits, before any section)
+
+### Theme and brand
+- The prototype palette is a night palette: ink `#0a1622`, band `#0e1e2d`, panel `#132a3d`,
+  line `#24445e`, signal cyan `#5fd4ff`, window lamp `#ffcf6b` and coral `#ff7a5c`.
+- **Logo conflict.** The prototype draws a placeholder SVG logo, but we keep `public/logohsi.png`
+  unchanged. That file is a transparent PNG with **navy** text and an orange owl, so navy text on a
+  night background has almost no contrast. Fix it without touching the file: show the logo on a
+  light "plate" (a rounded light chip behind it) in the navbar and footer.
+- **Accent adaptation.** The logo's brand color is orange (around `#F07A2C`, close to the current
+  `--color-brand-orange: #FF7A00`).
+  - Primary CTAs use the brand orange, not the prototype's cyan buttons.
+  - Cyan stays as the "signal" color for cables, camera cones and data. It works as a cool
+    complement to orange.
+  - The prototype's coral `#ff7a5c` for blind spots and "warn" is too close to the brand orange.
+    Move it to a distinct red-pink (for example `#ff4f6d`) so blind spots never read as "brand".
+- Add the new tokens to the `@theme` block in `app/globals.css`, next to the existing
+  `brand-*`/`ink-*` tokens. Keep the old tokens until the subpages are migrated.
+- Fonts: the prototype uses Archivo (expanded, 800) for display and Inter for text. Load both with
+  `next/font/google` in `app/layout.tsx`, replacing Sora and Source Sans 3.
+
+### Motion infrastructure (`app/components/motion/`)
+| File | Type | Purpose |
+|---|---|---|
+| `SmoothScroll.tsx` | client | Lenis provider in `layout.tsx`. Disabled when `prefers-reduced-motion` is set. Drives `ScrollTrigger.update` from Lenis's `raf`. |
+| `gsap.ts` | client util | Registers `ScrollTrigger` once and exports `gsap` and `useGSAP` (from `@gsap/react`). |
+| `useReducedMotion.ts` | hook | Wraps `matchMedia('(prefers-reduced-motion: reduce)')`. Motion's own `useReducedMotion` covers Motion components. |
+| `useIsMobile.ts` | hook | `matchMedia('(max-width: 900px)')`. Used to pick lighter media and shorter pins. GSAP `matchMedia()` is used inside timelines. |
+
+- Remove `html.scroll-smooth` from `layout.tsx`, because Lenis takes over.
+- Keep the `.reveal-up` CSS fallback while it is still used.
+
+### Server/client split (SEO)
+Every section is a **server component** that renders its heading, copy, lists and links as HTML.
+Animation is a client "stage" child that receives no text it would be the only source of.
+If JS is off or `prefers-reduced-motion` is set, the page reads complete.
+
+### Shell
+| Prototype | Component | Existing code |
+|---|---|---|
+| Sticky nav with blurred background, section anchors and a "Free quote" CTA | `app/components/Navbar.tsx` (restyle) | **Reuse** the mobile menu state and logic. Restyle to night colors. Logo on the light plate. Anchors: Services `#install`, Businesses `#business`, Camera planner `#planner`, About `#about`, FAQ `#faq`. Keep the links to the subpages (in the menu or a dropdown). |
+| Footer | `app/components/Footer.tsx` (restyle) | **Reuse** the links. Logo on the light plate. ⚠ The prototype says "Hudson Smart Installs LLC": confirm the legal name before using "LLC". |
+| — | `app/components/MobileCta.tsx` | **Reuse** as is, restyled. |
+| — | `app/components/HeroAnimation.tsx` (empty file) | **Delete.** |
+
+---
+
+## 1. Hero: scroll-scrubbed video
+
+Prototype: a full-bleed night street with an SVG house, sweeping camera cones and the title in the sky.
+
+| Part | Component | Notes |
+|---|---|---|
+| Copy | `app/components/home/Hero.tsx` (server) | `h1` "Your home and business, wired right.", the lede, CTAs (Get a free quote → `#quote`, Plan your cameras → `#planner`) and the trust row (5.0 on Google, Homes & small businesses, Owner on every job). |
+| Stage | `app/components/home/HeroScrubVideo.tsx` (client) | `<video muted playsInline preload>` pinned with ScrollTrigger (about 150–200vh), mapping scroll progress to `currentTime` through a smoothed tween. The copy fades and lifts as the scene plays. |
+
+- **Mobile:** no scrubbing (iOS seeking is janky). Play the lighter clip once, muted and inline, or
+  show the poster only. Use a shorter pin or none.
+- **Reduced motion:** poster image only, no pin.
+- **Replaces:** the current hero in `app/page.tsx` (orbs, grid, the `hs1.png` card and the
+  "Service focus" aside). Keep the `metadata` export.
+- **Higgsfield media:**
+  - A 6–8 s night scene. The camera slowly pushes in on a two-storey Hudson County row house at
+    dusk, the windows warm up, and faint cyan light traces along the eaves. No people, no readable
+    text, no brand marks.
+  - Atmosphere only, never presented as a customer job.
+- **Encoding:**
+  - Desktop: 1920 px wide, H.264 MP4 plus VP9/AV1 WebM, **every frame a keyframe** (`-g 1`) so
+    seeking is smooth.
+  - Mobile: 720 px wide, normal GOP.
+  - Poster: AVIF plus WebP fallback.
+  - Files: `public/media/hero/`.
+
+## 2. Lights-on reveal (cursor): new, not in the prototype
+
+There is no matching block in the prototype. It goes between the hero and the install scene and
+works as the bridge from "dark street" to "your home, switched on".
+
+| Part | Component | Notes |
+|---|---|---|
+| Copy | `app/components/home/LightsOn.tsx` (server) | A short `h2` and one line (for example, "Move the light. See what a wired home looks like."). |
+| Stage | `app/components/home/LightsOnStage.tsx` (client) | Two stacked images: dark and lit. The lit layer is masked with `mask-image: radial-gradient(circle at var(--x) var(--y), …)`. Pointer position is smoothed with Motion `useSpring`. The mask radius grows on scroll into view. |
+
+- **Touch:** the light follows a finger drag, and otherwise auto-sweeps on scroll.
+- **Reduced motion:** show the lit image.
+- **Higgsfield media:**
+  - Two stills of the same frame: the house interior and exterior at night, dark versus lit
+    (lights, TV glow, camera status LEDs).
+  - Generate the lit version first, then edit it to make the dark version, so the two align pixel
+    for pixel.
+  - Desktop 2400 px and mobile 1200 px, AVIF plus WebP, in `public/media/lights-on/`.
+
+## 3. Pinned install scene
+
+Prototype: a sticky stage with the cutaway house SVG and five steps (cabling, cameras, smart home,
+access control, TV). Cables draw on, cameras appear, rooms glow, the door unlocks and the TV
+mounts. There is also a progress bar.
+
+| Part | Component | Notes |
+|---|---|---|
+| Section and steps | `app/components/home/InstallScene.tsx` (server) | `h2` "Watch a full install, room by room" and an `<ol>` of the five steps with full text. Each step gets a "Learn more" link to its subpage or `/services#id`, which keeps internal linking from the current services grid. |
+| Stage | `app/components/home/InstallStage.tsx` (client) | The prototype's SVG ported to JSX. One GSAP timeline with ScrollTrigger `pin: true`, `scrub: 0.5`. The timeline animates cable `strokeDashoffset`, then cameras and cones, then glows and the doorbell ring, then the keypad LED, bolt and "Unlocked", then the TV. A step index callback highlights the active `<li>`. |
+| Shared data | `app/components/home/install-steps.ts` | The step titles, text and links, used by both. |
+
+- **Mobile:** a shorter scroll distance (prototype 600vh → about 300vh), only the active step
+  visible, and the SVG above it.
+- **Reduced motion:** no pin, the SVG fully installed (the prototype's no-JS base state) and all
+  steps listed.
+- **Replaces:** the "Services" grid and the "Why us" section in `app/page.tsx`. The six service
+  descriptions move into the step text and links. "Low-voltage electrical work" folds into the
+  cabling step.
+- **Higgsfield media:** none needed. The vector SVG stays crisp and light. Optional later: one
+  subtle night-sky backdrop still (asset H4).
+
+## 4. Businesses
+
+Prototype: `h2` "Homes, and the shop on the corner too", a street SVG (house, corner shop, office
+with camera cones) and three columns (Homes, Shops & restaurants, Small offices).
+
+| Part | Component | Notes |
+|---|---|---|
+| Section | `app/components/home/Businesses.tsx` (server) | Columns as real HTML. |
+| Illustration | `app/components/home/StreetIllustration.tsx` | The prototype's SVG ported. Camera cones fade in with Motion `whileInView`, staggered per building. Columns rise in with a stagger. |
+
+- **Replaces:** the "Residential / Business" cards in `app/page.tsx`. Merge their bullets into the
+  three columns.
+- **Higgsfield media:** none required. Optional atmosphere variant later.
+
+## 5. Camera planner
+
+Prototype: a top-view lot SVG where you drag cameras and aim handles. Coverage % is computed on a
+16 px grid with ray-casting against the house walls. There are six key zones, lens presets
+(wide/standard/long range), 2- and 4-camera presets, add/remove, and "Send this plan with my
+quote", which pre-fills the form.
+
+| Part | Component | Notes |
+|---|---|---|
+| Copy | `app/components/home/CameraPlanner.tsx` (server wrapper) | `h2` and instructions. |
+| Interactive board | `app/components/home/planner/PlannerBoard.tsx` (client) | Pointer events with `setPointerCapture`, as in the prototype. Keyboard support: arrow keys move the selected camera, `[`/`]` rotate it. |
+| Results panel | `app/components/home/planner/PlannerResult.tsx` (client) | `aria-live` coverage %, zone list, aim slider and lens toggle. Motion `animate` count-up for the %. |
+| Geometry | `app/lib/planner.ts` | **Pure TS**, ported from the prototype: `LENS`, `ZONES`, `PRESETS`, `hit`, `visible`, `clampCam`, `computeCoverage`. Testable and kept separate from React. |
+| Hand-off to the form | `app/components/home/quote-prefill.ts` | A tiny store (`useSyncExternalStore`) that the planner writes and the quote form reads. It pre-fills the details text and ticks "Cameras", then scrolls to `#quote` (through Lenis when it's on). |
+
+- **Mobile:** the board goes full width and the result panel stacks below. `touch-action: none` is
+  set on the board only.
+- **Higgsfield media:** none. It is a vector UI.
+- **New:** no existing code is replaced.
+
+## 6. Before / after and reviews
+
+Prototype: a before/after slider (range input clipping the "after" layer), copy "Clean work you can
+see behind the wall" and a 5-star Google line.
+
+| Part | Component | Notes |
+|---|---|---|
+| Section | `app/components/home/Proof.tsx` (server) | Copy and reviews. |
+| Slider | `app/components/home/BeforeAfter.tsx` (client) | An accessible range input and `clip-path`. Motion spring on the divider. |
+| Reviews | Reuse the Google Places fetch | Reuse the fetch in `app/testimonials/page.tsx` (`GOOGLE_PLACES_API_KEY` / `GOOGLE_PLACE_ID`). Extract it to `app/lib/google-reviews.ts` and show 2–3 live reviews plus the rating. This replaces the hard-coded `testimonials` array in `app/page.tsx`. |
+
+- ⚠ **Before/after must use REAL job photos.** No Higgsfield here. Needed from the owner: at least
+  one before/after pair from the same angle (a rack or network closet works best).
+- Until the photos arrive, ship the prototype's SVG illustration with a visible "Illustration"
+  caption. It must not be presented as a job.
+- **Confirm the gallery images.** `public/images/hs1–hs3.png` and `hs4–hs6.webp` are currently
+  captioned "Real work" and "Recent install". The owner must confirm they are real job photos
+  before we reuse them with that wording. If not, drop or recaption them.
+- **Replaces:** the "Gallery" and "Testimonials" sections in `app/page.tsx`.
+
+## 7. About
+
+Prototype: a photo slot and `h2` "A field tech who also writes code", with first-person copy (Wari)
+and four fact tiles.
+
+| Part | Component | Notes |
+|---|---|---|
+| Section | `app/components/home/About.tsx` (server) | Photo with `next/image`. Fact tiles rise in with Motion `whileInView`. |
+
+- ⚠ **Media:** a REAL photo of the owner on a job. No AI.
+- **Reuse:** cross-check the wording with `app/about/page.tsx` and link to `/about`.
+
+## 8. FAQ
+
+Prototype: `h2` "Questions people ask", town chips and five `<details>` items.
+
+| Part | Component | Notes |
+|---|---|---|
+| Section | `app/components/home/Faq.tsx` (server) | Native `<details>`/`<summary>`, with Motion only for the +/− icon. Add `FAQPage` JSON-LD. |
+
+- **Town chips:** the prototype list is marked "sample". Use the real counties and towns from
+  `app/service-areas/page.tsx` (extract them to `app/lib/service-areas.ts`) and link the chips to
+  `/service-areas`.
+- **Replaces:** the "Service areas" navy band in `app/page.tsx`.
+
+## 9. Quote form
+
+Prototype: name, phone, email, town, service checkboxes and details.
+
+| Part | Component | Notes |
+|---|---|---|
+| Section | `app/components/home/Quote.tsx` (server) | Copy and contact facts. |
+| Form | `app/components/ContactForm.tsx` (extend, don't fork) | Add the `town` and `services[]` fields and read `quote-prefill`. Restyle to night colors. **Reuse** the submit flow, status states and honeypot. `/contact` keeps working with the same component. Translate the leftover Spanish comments to English. |
+| API | `app/api/contact/route.ts` (extend) | The zod schema gets an optional `town` and `services: string[]`, and they are added to the email body. Email stays required, since the server needs it for `replyTo`. |
+
+---
+
+## Media summary (Higgsfield)
+
+| # | Section | Asset | Kind | Variants |
+|---|---|---|---|---|
+| H1 | Hero | Night house push-in with the lights warming up | **Video** 6–8 s | Desktop all-intra MP4 + WebM, mobile 720p MP4, poster AVIF/WebP |
+| H2 | Lights-on | Lit house still | Image | 2400w + 1200w, AVIF + WebP |
+| H3 | Lights-on | The same frame, dark (edit of H2) | Image edit | 2400w + 1200w, AVIF + WebP |
+| H4 (optional) | Install / OG | Night-sky backdrop, or a 1200×630 OG image | Image | — |
+
+- Cost is estimated per AGENTS.md (`estimate_*_cost` / CLI) and approved by the owner before each
+  generation. Video always needs explicit approval.
+- Everything else is either vector (install scene, street, planner) or **must be real photography**
+  (before/after, about photo, job gallery).
+
+## npm packages
+
+| Action | Package |
+|---|---|
+| Install | `gsap` (includes ScrollTrigger) |
+| Install | `@gsap/react` (`useGSAP` hook, cleans up on unmount) |
+| Install | `motion` (import from `motion/react`) |
+| Install | `lenis` |
+| Install (dev) | `sharp` (image optimize script: AVIF/WebP, desktop and mobile sizes) |
+| Install (dev) | `ffmpeg-static` (video encode script). `ffmpeg` is not on PATH on this machine. |
+| Remove | `lottie-react` (installed but not imported anywhere) |
+| Keep | `leaflet` (used by `ServiceAreaMap.tsx` on `/service-areas`) |
+| Keep | `nodemailer` and `zod` (quote API) |
+| Housekeeping | `eslint-config-next` is pinned to 15.5.4 while `next` is 16.0.7. Bump it to match. |
+
+Add a script `scripts/optimize-media.mjs` (sharp + ffmpeg-static) that turns raw files in
+`media-src/` (git-ignored) into `public/media/**`.
+
+## Copy and claims checklist
+- The site must never say "licensed" or "insured". The current code is clean, and the prototype
+  doesn't say it either. Re-check on each section.
+- Confirm "LLC" in the footer, "Owner on every job" and "5.0 on Google". The last one is shown
+  next to live data.
+- The phone number `(551) 304-7001` and the GA tag stay as they are.
+
+## Build order (one commit per item, `/codex:adversarial-review` after each)
+1. Packages, theme tokens, fonts, motion infrastructure, navbar and footer (logo plate)
+2. Hero (with a poster placeholder until the video is approved)
+3. Install scene
+4. Lights-on reveal (needs H2 and H3)
+5. Businesses
+6. Camera planner and form prefill
+7. Quote form and API extension
+8. Proof: before/after and live reviews
+9. About
+10. FAQ and JSON-LD
+11. Media generation and optimization pass (with approvals)
+12. Subpage restyle, then a Lighthouse and a11y pass
