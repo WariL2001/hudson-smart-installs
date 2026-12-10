@@ -7,17 +7,20 @@ import { LOGO_BOXES, OWL_CLIP, OWL_FOLDED } from "./owl-geometry";
 
 // Slot O1 in design/MEDIA.md, built by scripts/encode-owl.mjs.
 const MEDIA = {
-  webm: "/media/owl/owl-flap.webm",
   atlas: "/media/owl/owl-atlas.webp",
   owl: "/media/owl/logo-owl.webp",
   wordmark: "/media/owl/logo-wordmark.webp",
 };
 
 /** Scroll range of the flight, in viewport heights from the top of the page. */
-const RANGE = { start: 0.05, end: 1.05 };
+const RANGE = { start: 0.04, end: 1.05 };
 /** Share of the scroll range spent flying (the clip plays through); the rest is the landing. */
 const FLY = 0.86;
+/** Share of the range over which the navbar's own owl leaves the chip as the hero owl takes off. */
+const LIFT = 0.06;
 const LAST_FRAME = OWL_CLIP.frames - 1;
+/** Share of the flight over which the clip plays; the rest is a glide with the wings folded. */
+const CLIP_END = 0.92;
 
 /** 0-1 position of p inside [a, b], clamped. */
 const seg = (p: number, a: number, b: number) => Math.min(1, Math.max(0, (p - a) / (b - a)));
@@ -31,23 +34,27 @@ type Rect = { x: number; y: number; w: number; h: number };
 /**
  * "The owl flies and lands in the navbar" (homepage only).
  *
- * Desktop (MOTION_QUERIES.desktop): the owl rests large in the hero (owl-rest, the clip's first
- * frame, in [data-hero-owl]). Scrolling the first viewport height scrubs one fixed-position flyer
- * along a curve into the navbar logo slot, shrinking, with the wing-flap clip frames scrubbed to
- * scroll. The clip ends on the folded pose, sized and placed so its owl covers the logo's owl;
- * there it cross-fades to the owl cropped from logohsi.png, the plate and wordmark fade in, and at
- * the very end the crops hand over to the untouched logohsi.png <Image>. Fully reversible.
- *   Clip: VP9 WebM with alpha, seeked per frame. Where the decoder drops the alpha (Safari), a WebP
- *   frame atlas drawn to a canvas is used instead; that is checked on the first decoded frame.
- * Mobile and touch: no flight and no clip download; the navbar logo fades in after the hero.
+ * Desktop (MOTION_QUERIES.desktop):
+ * - At rest (top of the page) the owl sits large in the hero ([data-hero-owl], the clip's first
+ *   frame, on a soft light glow) and the navbar chip shows the static logo.
+ * - As the flight starts, the chip's static logo is swapped for its two exact crops (owl + wordmark,
+ *   pixel-identical together) and the chip's owl fades out: the chip keeps the wordmark and waits.
+ * - One fixed-position canvas flies a curve from the hero slot to the chip, shrinking, drawing the
+ *   wing-flap frame for the scroll position from a WebP frame atlas (all browsers; the drawn frame
+ *   index is mirrored to canvas[data-frame]). The clip ends folded, sized and placed so its owl
+ *   covers the logo's owl in the chip; there it cross-fades to the owl crop, and at the end the crops
+ *   hand back to the untouched logohsi.png <Image>. Fully reversible.
+ * - Start and end rects are read on every render, so a refresh, resize or late layout cannot leave
+ *   the owl landing off target.
+ * Mobile and touch: no flight and nothing downloaded; the navbar logo fades in after the hero.
  * Reduced motion: nothing runs; the navbar shows the static logo.
- * Before this runs, globals.css hides the homepage navbar logo (with a timed fail-safe) so it does
- * not flash at the top of the page.
+ *
+ * Positioning that the effect depends on is set inline here, not only in globals.css, so a stale or
+ * missing stylesheet cannot drop the flyer into the page flow.
  */
 export default function OwlFlight() {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const flyerRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => setHost(document.body), []);
@@ -55,22 +62,21 @@ export default function OwlFlight() {
   useGSAP(
     () => {
       const flyer = flyerRef.current;
-      const video = videoRef.current;
       const canvas = canvasRef.current;
       const root = document.documentElement;
       const nav = document.querySelector<HTMLElement>("[data-nav-logo]");
       const slot = nav?.querySelector<HTMLElement>("[data-logo-slot]");
       const full = slot?.querySelector<HTMLElement>("[data-logo-full]");
-      const plate = nav?.querySelector<HTMLElement>("[data-logo-plate]");
       const rest = document.querySelector<HTMLElement>("[data-hero-owl]");
       const hero = rest?.closest("section");
-      if (!flyer || !video || !canvas || !nav || !slot || !full || !plate || !rest || !hero) return;
+      const ctx = canvas?.getContext("2d");
+      if (!flyer || !canvas || !ctx || !nav || !slot || !full || !rest || !hero) return;
 
       const mm = gsap.matchMedia();
 
       mm.add(MOTION_QUERIES.desktop, () => {
         root.dataset.owl = "desktop";
-        const restImg = rest.querySelector("img");
+        const restArt = rest.querySelector<HTMLElement>("[data-hero-owl-art]");
 
         // Owl-only and wordmark-only crops of the logo, laid exactly over the Image's own pixels.
         const crop = (src: string) => {
@@ -79,13 +85,14 @@ export default function OwlFlight() {
           img.alt = "";
           img.decoding = "async";
           img.className = "owl-crop";
+          Object.assign(img.style, { position: "absolute", maxWidth: "none", opacity: "0", pointerEvents: "none" });
           slot.append(img);
           return img;
         };
         const owlCrop = crop(MEDIA.owl);
         const wordCrop = crop(MEDIA.wordmark);
         // .logo-crop: the 1024px square is drawn slot-width wide, its overflow shifted by 45.3%.
-        const inSlot = (b: { x: number; y: number; w: number; h: number }): Rect => {
+        const inSlot = (b: Rect): Rect => {
           const k = slot.clientWidth / LOGO_BOXES.size;
           const shift = (slot.clientWidth - slot.clientHeight) * 0.453;
           return { x: b.x * k, y: b.y * k - shift, w: b.w * k, h: b.h * k };
@@ -93,112 +100,77 @@ export default function OwlFlight() {
         const place = (img: HTMLImageElement, r: Rect) =>
           Object.assign(img.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
         const layout = () => {
-          place(owlCrop, inSlot(LOGO_BOXES.owl));
-          place(wordCrop, inSlot(LOGO_BOXES.wordmark));
+          place(owlCrop, inSlot({ ...LOGO_BOXES.owl }));
+          place(wordCrop, inSlot({ ...LOGO_BOXES.wordmark }));
         };
-        layout();
 
-        // Frame source: the WebM, or the atlas if this browser does not keep its alpha.
-        let frame = -1;
+        // Frames: one WebP atlas, drawn to the canvas (desktop only: requested here, not in HTML).
+        const { cols, cellW, cellH, step } = OWL_CLIP.atlas;
+        canvas.width = cellW;
+        canvas.height = cellH;
+        let drawn = -1;
         let wanted = 0;
-        let atlas: HTMLImageElement | null = null;
-        const ctx = canvas.getContext("2d");
-        const drawAtlas = (i: number) => {
-          if (!atlas?.complete || !ctx) return;
-          const { cols, cellW, cellH, step } = OWL_CLIP.atlas;
-          const cell = Math.round(i / step);
+        const atlas = new Image();
+        atlas.decoding = "async";
+        const draw = () => {
+          const cell = Math.round(wanted / step);
+          if (cell === drawn || !atlas.complete || !atlas.naturalWidth) return;
           ctx.clearRect(0, 0, cellW, cellH);
           ctx.drawImage(atlas, (cell % cols) * cellW, Math.floor(cell / cols) * cellH, cellW, cellH, 0, 0, cellW, cellH);
+          drawn = cell;
+          canvas.dataset.frame = String(cell * step);
         };
-        const switchToAtlas = () => {
-          if (atlas) return;
-          video.removeAttribute("src");
-          video.load();
-          video.hidden = true;
-          canvas.hidden = false;
-          canvas.width = OWL_CLIP.atlas.cellW;
-          canvas.height = OWL_CLIP.atlas.cellH;
-          atlas = new Image();
-          atlas.onload = () => drawAtlas(wanted);
-          atlas.src = MEDIA.atlas;
-        };
-        const checkAlpha = () => {
-          // A corner of the first frame is fully transparent in the clip.
-          const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-          if (!probe) return;
-          probe.drawImage(video, 0, 0, 8, 8);
-          if (probe.getImageData(0, 0, 1, 1).data[3] > 24) switchToAtlas();
-        };
-        video.addEventListener("loadeddata", checkAlpha, { once: true });
-        video.addEventListener("error", switchToAtlas, { once: true });
-        video.hidden = false;
-        canvas.hidden = true;
-        video.preload = "auto";
-        video.src = MEDIA.webm;
-        video.load();
-
-        // One seek per frame at most, only when the wanted frame changed and no seek is pending.
-        const seek = () => {
-          if (frame === wanted) return;
-          if (atlas) {
-            drawAtlas(wanted);
-            frame = wanted;
-          } else if (video.readyState >= 1 && !video.seeking) {
-            video.currentTime = (wanted + 0.5) / OWL_CLIP.fps;
-            frame = wanted;
-          }
-        };
-        gsap.ticker.add(seek);
+        atlas.onload = draw;
+        atlas.src = MEDIA.atlas;
 
         const state = { p: 0 };
-        let baseW = 0;
-        let baseH = 0;
         const render = () => {
           const p = state.p;
-          const r = rest.getBoundingClientRect();
-          if (!baseW) {
-            baseW = r.width;
-            baseH = r.height;
-            Object.assign(flyer.style, { width: `${baseW}px`, height: `${baseH}px` });
-          }
-          const flying = p > 0.001;
-          flyer.style.visibility = flying ? "visible" : "hidden";
-          if (restImg) restImg.style.opacity = flying ? "0" : "";
+          layout();
 
-          // Landing frame: the clip's folded owl covers the logo's owl in the navbar.
+          // Start: the hero slot's art box (live, the hero may be pinned or not).
+          const r = (restArt ?? rest).getBoundingClientRect();
+          // End: the clip frame placed so its folded owl covers the logo's owl in the chip (live).
           const s = slot.getBoundingClientRect();
-          const o = inSlot(LOGO_BOXES.owl);
-          const owl = { x: s.left + o.x, y: s.top + o.y, w: o.w, h: o.h };
-          const endH = owl.h / OWL_FOLDED.h;
+          const o = inSlot({ ...LOGO_BOXES.owl });
+          const endH = o.h / OWL_FOLDED.h;
           const endW = endH * OWL_CLIP.aspect;
           const end = {
-            x: owl.x + owl.w / 2 - (OWL_FOLDED.x + OWL_FOLDED.w / 2) * endW + endW / 2,
-            y: owl.y - OWL_FOLDED.y * endH + endH / 2,
+            x: s.left + o.x + o.w / 2 - (OWL_FOLDED.x + OWL_FOLDED.w / 2) * endW + endW / 2,
+            y: s.top + o.y - OWL_FOLDED.y * endH + endH / 2,
           };
           const start = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 
-          // Fly: a swoop out to the right and back into the slot, shrinking as it goes.
+          // Fly: rise up and to the left out of the hero, then glide in from the left at chip height,
+          // so the owl never crosses the wordmark or the header's bottom edge on its way in. It
+          // shrinks evenly, and the clip finishes (wings folded) before the last stretch of the glide.
           const u = seg(p, 0, FLY);
           const t = gsap.parseEase("power1.inOut")(u);
-          const vw = window.innerWidth;
           const vh = window.innerHeight;
-          const c1 = { x: start.x + 0.22 * vw, y: start.y - 0.12 * vh };
-          const c2 = { x: end.x + 0.3 * vw, y: end.y + 0.32 * vh };
+          const c1 = { x: Math.max(24, start.x - 140), y: start.y - 0.22 * vh };
+          const c2 = { x: Math.max(24, end.x - 200), y: end.y };
           const x = cubic(start.x, c1.x, c2.x, end.x, t);
           const y = cubic(start.y, c1.y, c2.y, end.y, t);
-          const scale = gsap.utils.interpolate(1, endH / baseH, gsap.parseEase("power2.in")(u));
-          // Bank slightly into the turn: tilt follows the horizontal velocity, level at both ends.
-          const tilt = Math.sin(u * Math.PI) * (u < 0.5 ? 9 : -6);
-          flyer.style.transform = `translate(${x - baseW / 2}px, ${y - baseH / 2}px) scale(${scale}) rotate(${tilt}deg)`;
-          wanted = Math.round(u * LAST_FRAME);
+          const scale = gsap.utils.interpolate(r.width, endW, gsap.parseEase("power1.inOut")(u)) / r.width;
+          const tilt = -Math.sin(Math.min(1, u / CLIP_END) * Math.PI) * 7;
+          Object.assign(flyer.style, {
+            width: `${r.width}px`,
+            height: `${r.height}px`,
+            transform: `translate(${x - r.width / 2}px, ${y - r.height / 2}px) scale(${scale}) rotate(${tilt}deg)`,
+          });
+          wanted = Math.round(Math.min(1, u / CLIP_END) * LAST_FRAME);
+          draw();
 
-          // Land: plate in, flyer out to the logo's own owl, wordmark in, then the untouched logo.
-          const landed = p >= 0.999;
-          plate.style.opacity = String(seg(p, 0.78, 0.9));
+          // Chip: the static logo whenever the flight is not running; during it, the wordmark crop
+          // stays and the owl crop leaves (take-off) and comes back (landing) under the flyer.
+          const flying = p > 0.001 && p < 0.999;
+          full.style.opacity = flying ? "0" : "";
+          wordCrop.style.opacity = flying ? "1" : "0";
+          owlCrop.style.opacity = flying ? String(Math.max(1 - seg(p, 0, LIFT), seg(p, FLY, 0.95))) : "0";
+          flyer.style.visibility = flying ? "visible" : "hidden";
           flyer.style.opacity = String(1 - seg(p, FLY, 0.95));
-          owlCrop.style.opacity = landed ? "0" : String(seg(p, FLY, 0.95));
-          wordCrop.style.opacity = landed ? "0" : String(seg(p, 0.9, 0.995));
-          full.style.opacity = landed ? "" : "0";
+          flyer.style.setProperty("--glow", String(1 - seg(p, 0.5, FLY)));
+          if (restArt) restArt.style.opacity = p > 0.001 ? "0" : "";
         };
 
         const tween = gsap.to(state, {
@@ -212,29 +184,23 @@ export default function OwlFlight() {
             invalidateOnRefresh: true,
           },
         });
-        const onRefresh = () => {
-          baseW = 0;
-          layout();
-          render();
-        };
-        ScrollTrigger.addEventListener("refresh", onRefresh);
+        ScrollTrigger.addEventListener("refresh", render);
+        window.addEventListener("resize", render);
         render();
 
         return () => {
-          ScrollTrigger.removeEventListener("refresh", onRefresh);
-          gsap.ticker.remove(seek);
+          ScrollTrigger.removeEventListener("refresh", render);
+          window.removeEventListener("resize", render);
           tween.scrollTrigger?.kill();
           tween.kill();
-          video.removeEventListener("loadeddata", checkAlpha);
-          video.removeEventListener("error", switchToAtlas);
-          video.preload = "none";
-          video.removeAttribute("src");
-          video.load();
-          atlas = null;
+          atlas.onload = null;
+          atlas.src = "";
           owlCrop.remove();
           wordCrop.remove();
-          for (const el of [plate, full, restImg]) el?.style.removeProperty("opacity");
-          flyer.removeAttribute("style");
+          full.style.removeProperty("opacity");
+          restArt?.style.removeProperty("opacity");
+          flyer.style.cssText = FLYER_STYLE;
+          delete canvas.dataset.frame;
           delete root.dataset.owl;
         };
       });
@@ -267,10 +233,22 @@ export default function OwlFlight() {
 
   if (!host) return null;
   return createPortal(
-    <div ref={flyerRef} className="owl-flyer" aria-hidden="true">
-      <video ref={videoRef} muted playsInline preload="none" disablePictureInPicture tabIndex={-1} hidden />
-      <canvas ref={canvasRef} hidden />
+    <div ref={flyerRef} className="owl-flyer" aria-hidden="true" style={FLYER_INLINE}>
+      <span className="owl-glow" />
+      <canvas ref={canvasRef} style={{ position: "relative", display: "block", width: "100%", height: "100%" }} />
     </div>,
     host,
   );
 }
+
+const FLYER_INLINE = {
+  position: "fixed",
+  left: 0,
+  top: 0,
+  zIndex: 1101,
+  visibility: "hidden",
+  pointerEvents: "none",
+  transformOrigin: "50% 50%",
+} as const;
+const FLYER_STYLE =
+  "position: fixed; left: 0px; top: 0px; z-index: 1101; visibility: hidden; pointer-events: none; transform-origin: 50% 50%;";

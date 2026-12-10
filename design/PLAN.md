@@ -62,20 +62,22 @@ If JS is off or `prefers-reduced-motion` is set, the page reads complete.
 ### Logo owl flight (homepage)
 
 `app/components/home/OwlFlight.tsx` (client, rendered by `Hero.tsx`), media slot O1.
-- **Desktop with motion:** the logo owl rests large above the hero eyebrow (the clip's first frame,
-  `[data-hero-owl]`, shown only under the desktop query so nothing shifts). The first viewport height of
-  scroll moves one fixed flyer along a cubic curve (a swoop right, then into the slot), shrinking, with
-  the wing-flap frames scrubbed to scroll. The clip ends folded, sized so its owl covers the logo's owl;
-  there it cross-fades to the owl cropped from `logohsi.png`, the plate and the wordmark crop fade in, and
-  at the end both crops hand over to the untouched `logohsi.png` `<Image>`. Fully reversible.
-  A custom curve, not MotionPathPlugin: the start point moves with the hero pin, so it is re-read each frame.
-- **Navy owl on the night hero:** a soft light `drop-shadow` halo, no recolor.
-- **Mobile and touch:** no flight, no clip download; the navbar logo fades in once the hero has scrolled
-  under the header (IntersectionObserver).
+- **Desktop with motion, at the top:** the logo owl rests large above the hero eyebrow (the clip's first
+  frame on a soft light radial glow, `[data-hero-owl]`, shown only under the desktop query so nothing
+  shifts), and the navbar chip shows the static logo.
+- **Flight (first viewport height of scroll):** the chip's static logo is swapped for its two exact crops
+  and the owl crop fades out, so the chip keeps the wordmark and never looks empty. One fixed canvas
+  rises up and left out of the hero, then glides in from the left at chip height (never across the
+  wordmark or the header's edge), shrinking evenly. The wing-flap frame for the scroll position is drawn
+  from a WebP atlas (`canvas[data-frame]` shows the index); the wings are folded for the last stretch.
+  The folded owl lands on the logo's owl, cross-fades to the owl crop, and the crops hand back to the
+  untouched `logohsi.png` `<Image>`. Start and end rects are read on every render, refresh and resize.
+  Fully reversible. A custom curve, not MotionPathPlugin: both ends move (hero pin, header layout).
+- **Robustness:** the flyer's and crops' positioning is inline, so a stale stylesheet (seen once with a
+  dev server that missed a `globals.css` change) cannot drop them into the page flow.
+- **Mobile and touch:** no flight, nothing downloaded; the navbar logo fades in once the hero has
+  scrolled under the header (IntersectionObserver), hidden from first paint with a 4 s fail-safe.
 - **Reduced motion:** the static navbar logo.
-- **No flash before JS:** an inline script sets `html[data-js]` before paint; CSS hides the homepage
-  navbar logo until `OwlFlight` sets `html[data-owl]`, with a 4 s fail-safe and the logo always shown on
-  keyboard focus.
 
 ## 1. Hero: scroll-scrubbed video
 

@@ -64,10 +64,13 @@ export default function Hero() {
           {/* The logo owl at rest (the wing-flap clip's first frame). Shown only where it can fly
               into the navbar (desktop with motion, see .hero-owl); lazy, so it costs nothing elsewhere. */}
           <div data-hero-owl="" className="hero-owl" aria-hidden="true">
-            <picture>
-              <source type="image/avif" srcSet="/media/owl/owl-rest.avif" />
-              <img src="/media/owl/owl-rest.webp" alt="" width={576} height={384} loading="lazy" decoding="async" />
-            </picture>
+            <div data-hero-owl-art="" className="hero-owl-art">
+              <span className="owl-glow" />
+              <picture>
+                <source type="image/avif" srcSet="/media/owl/owl-rest.avif" />
+                <img src="/media/owl/owl-rest.webp" alt="" width={576} height={384} loading="lazy" decoding="async" />
+              </picture>
+            </div>
           </div>
           <h1 id="hero-title">
             <span className="block text-sm font-semibold uppercase tracking-[0.18em] text-brand-orange-soft">
