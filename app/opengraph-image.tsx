@@ -24,7 +24,7 @@ export default async function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 18, maxWidth: 820 }}>
-          {/* Marca */}
+          {/* Brand */}
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <div
               style={{
@@ -59,7 +59,7 @@ export default async function OpengraphImage() {
             <span>- Smart Home Devices</span>
           </div>
 
-          {/* Ciudades */}
+          {/* Towns */}
           <div style={{ marginTop: 18, fontSize: 22, opacity: 0.9 }}>
             Jersey City - Hoboken - Kearny - Union City - North Bergen
           </div>

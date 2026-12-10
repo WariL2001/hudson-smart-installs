@@ -85,7 +85,32 @@ export const metadata: Metadata = {
   
 
 
-  
+const GOOGLE_PLACE_ID = "ChIJY_V_ThTzww0RrwycL08szrQ";
+const GOOGLE_MAPS_URL = `https://www.google.com/maps/place/?q=place_id:${GOOGLE_PLACE_ID}`;
+
+// Service-area business: no street address, no rating or review count.
+const localBusinessJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  "@id": `${SITE_URL}/#business`,
+  name: "Hudson Smart Installs",
+  legalName: "Hudson Smart Installs LLC",
+  url: SITE_URL,
+  telephone: "+1-551-304-7001",
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Jersey City",
+    addressRegion: "NJ",
+    addressCountry: "US",
+  },
+  areaServed: ["Hudson County", "Essex County", "Bergen County"].map((name) => ({
+    "@type": "AdministrativeArea",
+    name: `${name}, NJ`,
+  })),
+  hasMap: GOOGLE_MAPS_URL,
+  sameAs: [GOOGLE_MAPS_URL],
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="scroll-smooth">
@@ -94,9 +119,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-6OPTD9YS3F"
-          strategy="beforeInteractive"
+          strategy="afterInteractive"
         />
-        <Script id="google-analytics" strategy="beforeInteractive">
+        <Script id="google-analytics" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
@@ -104,6 +129,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             gtag('config', 'G-6OPTD9YS3F');
           `}
         </Script>
+
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(localBusinessJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
 
         <a href="#main" className="skip-link">Skip to content</a>
 
