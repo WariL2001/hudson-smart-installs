@@ -39,6 +39,12 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
       // stationary scroll position on the wrong frame.
       let progress = 0;
       let scene: gsap.core.Timeline | null = null;
+      // Set once the visitor starts in-page navigation (or arrives on a #fragment). A pin
+      // inserted after that would push the destination down after Lenis measured it.
+      let navigated = window.location.hash.length > 1;
+      const onAnchorClick = (e: MouseEvent) => {
+        if ((e.target as Element | null)?.closest('a[href^="#"]')) navigated = true;
+      };
 
       const headerHeight = () =>
         document.querySelector("body > header")?.getBoundingClientRect().height ?? 0;
@@ -58,9 +64,9 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
       // The pin and the copy fade exist only while there is a decoded frame to show.
       // Until then (or if the video never loads) the hero stays a static, fully visible poster.
       const enableScene = () => {
-        // If the visitor already scrolled into the hero, inserting the pin now would move the
-        // page under them. Keep the static poster for this visit instead.
-        if (window.scrollY > pinStartScroll() + 1) return;
+        // If the visitor already scrolled into the hero, or started an anchor jump, inserting
+        // the pin now would move the page under them. Keep the static poster for this visit.
+        if (navigated || window.scrollY > pinStartScroll() + 1) return;
 
         const copy = section.querySelector(copySelector);
         scene = gsap.timeline({
@@ -96,6 +102,8 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
         gsap.set(video, { autoAlpha: 0 });
       };
 
+      // Capture phase: runs before the smooth-scroll handler measures the target.
+      document.addEventListener("click", onAnchorClick, true);
       video.addEventListener("loadeddata", enableScene, { once: true });
       video.addEventListener("error", disableScene);
       // preload="none" is only the server default; on desktop the clip is wanted.
@@ -104,6 +112,7 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
       video.load();
 
       return () => {
+        document.removeEventListener("click", onAnchorClick, true);
         video.removeEventListener("loadeddata", enableScene);
         video.removeEventListener("error", disableScene);
         disableScene();
