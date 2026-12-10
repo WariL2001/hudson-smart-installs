@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Hero from "./components/home/Hero";
 import InstallScene from "./components/home/InstallScene";
 import LightsOn from "./components/home/LightsOn";
+import Services from "./components/home/Services";
 import Businesses from "./components/home/Businesses";
 import CameraPlanner from "./components/home/CameraPlanner";
 import Proof from "./components/home/Proof";
@@ -22,6 +23,7 @@ export default function Home() {
       <Hero />
       <LightsOn />
       <InstallScene />
+      <Services />
       <Businesses />
       <CameraPlanner />
       <Proof />

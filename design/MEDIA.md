@@ -18,11 +18,18 @@ Rules (AGENTS.md):
 | **H1-poster** | Hero | Desktop/landscape: the video's first frame (seamless swap to video). Portrait phones/tablets: the house still, cropped to portrait. LCP image; the only hero media on touch devices and with reduced motion. | Landscape 1280x720 (36 KB WebP), portrait 900x1500 (119 KB WebP); next/image serves AVIF/WebP per width | Higgsfield (from H1 and the house still) | Done. Scrim contrast checked with `scripts/check-hero-contrast.mjs` |
 | **H2** | Lights on (`LightsOn.tsx`) | The row house at night with everything on: lit rooms, two cameras, video doorbell, keypad, street lamps. Shown underneath, and inside the spotlight. | Desktop 16:9 at 1600 and 2400 w; mobile 1:1 960x960 (4:5 cut off the corner cameras). AVIF + WebP; lit 49 KB / 40 KB AVIF | Higgsfield (image, supplied by the owner) | Done: `scripts/encode-lights-on.mjs`; sources in `design/media-source/lights-on/` (git-ignored) |
 | **H3** | Lights on | The same frame with the lights off; covers H2. | Same sizes as H2; dark 12 KB / 7 KB AVIF | Higgsfield (image, supplied by the owner) | Done. Aligned to H2 by edge matching: stretched 2.4% x / 1.1% y and moved down 2 px |
+| **S1-S5** | What I install (`Services.tsx`) | One card image per service: S1 cameras, S2 cabling, S3 smart home, S4 access control, S5 TV mounting. Footnote: illustrations, not customer installs. | 4:3, 720 and 1200 w. AVIF + WebP (14-44 KB AVIF), lazy, aspect reserved | Higgsfield (images, supplied by the owner) | Done: `scripts/encode-sections.mjs`; sources in `design/media-source/sections/` (git-ignored) |
+| **B1** | Businesses (`Businesses.tsx`), Homes column | The lit row house (the hero's house still, cropped 4:3). | Same as S | Higgsfield (from the H1 house still) | Done |
+| **B2** | Businesses, Shops & restaurants column | Corner shop at dusk. The restaurant image is in the sources but unused: a second image would make this column taller than the others. | Same as S | Higgsfield (image, supplied by the owner) | Done |
+| **B3** | Businesses, Small offices column | Small office at night with an access keypad. Footnote under the section: illustrations, not customer sites. | Same as S | Higgsfield (image, supplied by the owner) | Done |
 | **P1** | Before/after (`Proof.tsx`) | A real network closet, rack or wall before the job. | 16:10, 1600x1000. AVIF + WebP | Real photo (owner) | Labeled placeholder |
 | **P2** | Before/after | The same spot after the job, same angle and framing as P1. | 16:10, 1600x1000. AVIF + WebP | Real photo (owner) | Labeled placeholder |
 | **A1** | About (`About.tsx`) | The owner at work on a job. Shown 4:5 on desktop, cropped to 16:10 on mobile, so keep the subject centered. | 4:5, 1200x1500. AVIF + WebP | Real photo (owner) | Labeled placeholder |
 
-No media needed (vector, drawn in code): install scene, businesses street, camera planner.
+No media needed (vector, drawn in code): install scene, camera planner.
+
+**Still open, all real photos from the owner (never AI):** P1 and P2 (before/after of the same spot)
+and A1 (owner on a job). They show labeled placeholders until then.
 
 ## Old homepage images
 
