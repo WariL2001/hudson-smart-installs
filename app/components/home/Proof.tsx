@@ -5,7 +5,7 @@ import { SHOW_GOOGLE_REVIEWS } from "../../lib/site-config";
 /**
  * Before/after and rating (prototype "Clean work you can see behind the wall"). The rating and the
  * link to /testimonials (live Google reviews) show only while SHOW_GOOGLE_REVIEWS is on.
- * REAL photos of one of the owner's jobs (slots P1/P2 in design/MEDIA.md), built by
+ * REAL photos of one of our jobs (slots P1/P2 in design/MEDIA.md), built by
  * scripts/encode-proof.mjs: aligned on the back wall, cropped to 3:4, labels blurred.
  */
 const PHOTOS = {

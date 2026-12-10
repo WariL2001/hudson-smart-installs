@@ -85,7 +85,7 @@ Prototype: a full-bleed night street with an SVG house, sweeping camera cones an
 
 | Part | Component | Notes |
 |---|---|---|
-| Copy | `app/components/home/Hero.tsx` (server) | `h1` "Your home and business, wired right.", the lede, CTAs (Get a free quote → `#quote`, Plan your cameras → `#planner`) and the trust row (5.0 on Google, Homes & small businesses, Owner on every job). |
+| Copy | `app/components/home/Hero.tsx` (server) | `h1` "Your home and business, wired right.", the lede, CTAs (Get a free quote → `#quote`, Plan your cameras → `#planner`) and the trust row (5.0 on Google while `SHOW_GOOGLE_REVIEWS` is on, Homes & small businesses, Same tech from quote to install). |
 | Stage | `app/components/home/HeroScrubVideo.tsx` (client) | `<video muted playsInline preload>` pinned with ScrollTrigger (about 150–200vh), mapping scroll progress to `currentTime` through a smoothed tween. The copy fades and lifts as the scene plays. |
 
 - **Mobile:** no scrubbing (iOS seeking is janky). Play the lighter clip once, muted and inline, or
@@ -205,7 +205,9 @@ see behind the wall" and a 5-star Google line.
 
 ## 7. About
 
-Prototype: a photo slot and `h2` "A field tech who also writes code", with first-person copy (Wari)
+Prototype: a photo slot and `h2` "A field tech who also writes code", with first-person copy
+and four fact tiles. Built (2026-12-10) as `h2` "Your installer is also a tech", neutral copy with no
+personal details, the installer's portrait (A1, caption "W. Lojano, installer & network technician")
 and four fact tiles.
 
 | Part | Component | Notes |
@@ -302,7 +304,9 @@ Every section commit is checked against these targets on a production build (pre
 ## Copy and claims checklist
 - The site must never say "licensed" or "insured". The current code is clean, and the prototype
   doesn't say it either. Re-check on each section.
-- Confirm "LLC" in the footer, "Owner on every job" and "5.0 on Google". Everything tied to the Google
+- Confirm "LLC" in the footer, "Same tech from quote to install" and "5.0 on Google". The site copy
+  carries no personal details (no country, no "owner", no first name): the installer is "W. Lojano"
+  (2026-12-10); the JSON-LD `legalName` stays the LLC name. Everything tied to the Google
   Business Profile (rating, review links, /testimonials, the Maps links in the JSON-LD) is behind one
   switch, `SHOW_GOOGLE_REVIEWS` in `app/lib/site-config.ts`: off since 2026-12-10, while the profile is
   suspended. The JSON-LD never carries a rating.

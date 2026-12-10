@@ -21,7 +21,7 @@ const PORTRAIT = "(max-width: 900px) and (orientation: portrait)";
 const trust = [
   ...(SHOW_GOOGLE_REVIEWS ? [{ label: "5.0 on Google", icon: "star" } as const] : []),
   { label: "Homes & small businesses", icon: "check" },
-  { label: "Owner on every job", icon: "check" },
+  { label: "Same tech from quote to install", icon: "check" },
 ] as const;
 
 /**
