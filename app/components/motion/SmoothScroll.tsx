@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Lenis from "lenis";
 import { gsap, ScrollTrigger, useGSAP, MOTION_QUERIES } from "./gsap";
-import { registerLenis } from "./scroll";
+import { jumpToElement, registerLenis } from "./scroll";
 
 const HEADER_SELECTOR = "body > header";
 
@@ -39,6 +39,32 @@ export default function SmoothScroll() {
     const ro = new ResizeObserver(publish);
     ro.observe(header);
     return () => ro.disconnect();
+  }, []);
+
+  // Deep links (/#faq, or the navbar's /#planner from another page): the browser jumps to the
+  // target before the pinned scenes add their scroll space, which pushes the target down by the
+  // pin length. Re-align after each ScrollTrigger refresh during load, until the visitor scrolls.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id || !document.getElementById(id)) return;
+    const INPUT = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    const realign = () => {
+      const el = document.getElementById(id);
+      if (el) jumpToElement(el);
+    };
+    const stop = () => {
+      ScrollTrigger.removeEventListener("refresh", realign);
+      INPUT.forEach((t) => window.removeEventListener(t, stop));
+      window.clearTimeout(timer);
+    };
+    INPUT.forEach((t) => window.addEventListener(t, stop, { passive: true }));
+    ScrollTrigger.addEventListener("refresh", realign);
+    const raf = requestAnimationFrame(realign);
+    const timer = window.setTimeout(stop, 5000);
+    return () => {
+      cancelAnimationFrame(raf);
+      stop();
+    };
   }, []);
 
   useGSAP(() => {

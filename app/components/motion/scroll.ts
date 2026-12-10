@@ -19,3 +19,14 @@ export function scrollToElement(el: HTMLElement) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
 }
+
+/** Jump (no animation) to an element, honoring the header scroll-padding like anchor links do. */
+export function jumpToElement(el: HTMLElement) {
+  if (lenis) {
+    // Pins may have just grown the page; Lenis caches the scroll limit, so re-measure first.
+    lenis.resize();
+    lenis.scrollTo(el, { immediate: true, force: true });
+    return;
+  }
+  el.scrollIntoView({ behavior: "auto", block: "start" });
+}
