@@ -34,8 +34,10 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
 
     mm.add(MOTION_QUERIES.desktop, () => {
       const FRAME = 1 / 24;
-      let target = 0;
-      let duration = 0;
+      // Scroll progress (0-1) is the only state kept. The target time is derived from it and
+      // the video's duration on every tick, so a late or changed duration can never leave a
+      // stationary scroll position on the wrong frame.
+      let progress = 0;
       let scene: gsap.core.Timeline | null = null;
 
       const headerHeight = () =>
@@ -47,6 +49,8 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
       // video reaches it this returns immediately and no more seeks are issued.
       const seek = () => {
         if (video.readyState < 1 || video.seeking) return;
+        const duration = Number.isFinite(video.duration) ? video.duration : 0;
+        const target = progress * duration;
         if (Math.abs(video.currentTime - target) < FRAME / 2) return;
         video.currentTime = target;
       };
@@ -54,7 +58,6 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
       // The pin and the copy fade exist only while there is a decoded frame to show.
       // Until then (or if the video never loads) the hero stays a static, fully visible poster.
       const enableScene = () => {
-        duration = video.duration || 0;
         // If the visitor already scrolled into the hero, inserting the pin now would move the
         // page under them. Keep the static poster for this visit instead.
         if (window.scrollY > pinStartScroll() + 1) return;
@@ -71,7 +74,7 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
             pin: true,
             scrub: 0.3,
             onUpdate: (self) => {
-              target = self.progress * duration;
+              progress = self.progress;
             },
           },
         });
