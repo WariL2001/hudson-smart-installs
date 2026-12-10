@@ -65,10 +65,13 @@ export default function Navbar() {
           <Image
             src="/logohsi.png"
             alt="Hudson Smart Installs"
-            width={210}
-            height={72}
-            priority
-            className="h-12 w-auto object-contain"
+            // logohsi.png is square. These dimensions match what the browser renders today,
+            // so the space reserved before the image loads equals the final size (no layout shift).
+            // The logo's intended display size is decided in the navbar restyle.
+            width={256}
+            height={256}
+            preload
+            className="h-auto w-[256px] object-contain"
           />
         </Link>
 
