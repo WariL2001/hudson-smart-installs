@@ -323,7 +323,6 @@ Other open items:
   to `/testimonials`.
 - **Motion (`motion/react`) is not installed**: the micro-interactions so far are CSS or GSAP. Add it
   only when an interaction needs it.
-- **`public/site.webmanifest` points to missing icons** (`/android-chrome-192x192.png`, `-512x512.png`).
 - **Subpages** still use the old light theme under the new night navbar and footer (build order item 12).
 - **Hero encoding notes in section 1 are outdated** (it now uses a keyframe every 8 frames at 1280 px,
   and mobile is poster-only). Update after the real clip is approved.
