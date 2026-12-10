@@ -22,7 +22,8 @@ pages) stay, keep their URLs for SEO, and are restyled to the new theme in later
   light "plate" (a rounded light chip behind it) in the navbar and footer.
 - **Accent adaptation.** The logo's brand color is orange (around `#F07A2C`, close to the current
   `--color-brand-orange: #FF7A00`).
-  - Primary CTAs use the brand orange, not the prototype's cyan buttons.
+  - Primary CTAs use the brand orange, not the prototype's cyan buttons: night-ink text
+    `#0A1622` on the exact brand orange `#FF7A00` (6.98:1, see the CTA contrast target below).
   - Cyan stays as the "signal" color for cables, camera cones and data. It works as a cool
     complement to orange.
   - The prototype's coral `#ff7a5c` for blind spots and "warn" is too close to the brand orange.
@@ -266,9 +267,14 @@ Every section commit is checked against these targets on a production build (pre
   a video frame. On mobile no video is requested at all.
 - **Accessibility:** fix the two baseline failures: CTA contrast (next item) and the missing
   accessible name on the mobile menu drawer.
-- **CTA contrast:** the brand orange stays, but every text/background pair on a CTA must reach
-  **4.5:1** (WCAG AA for normal text). The current white on `#FF7A00` is about 2.6:1. The chosen
-  combination is recorded here once approved.
+- **CTA contrast:** every text/background pair on a CTA must reach **4.5:1** (WCAG AA for normal
+  text). The current white on `#FF7A00` is 2.61:1 and fails. **Decision:** keep the exact brand
+  orange `#FF7A00` as the button fill, and use night-ink text `#0A1622` on it (**6.98:1**). Hover
+  and focus states keep the dark text. Never use white text on `#FF7A00`.
+  - Orange as **text** is allowed only on the dark backgrounds: `#FF7A00` on `#0A1622` is 6.98:1
+    and on `#0E1E2D` is 6.47:1.
+  - Orange text on white or cream (2.61:1) is not allowed. This affects the "Learn more" links on
+    the light subpages until they are restyled.
 
 ## Copy and claims checklist
 - The site must never say "licensed" or "insured". The current code is clean, and the prototype
