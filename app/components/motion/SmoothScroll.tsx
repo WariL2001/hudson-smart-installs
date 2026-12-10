@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Lenis from "lenis";
 import { gsap, ScrollTrigger, useGSAP, MOTION_QUERIES } from "./gsap";
+import { registerLenis } from "./scroll";
 
 const HEADER_SELECTOR = "body > header";
 
@@ -45,6 +46,7 @@ export default function SmoothScroll() {
 
     mm.add(MOTION_QUERIES.desktop, () => {
       const lenis = new Lenis({ autoRaf: false });
+      registerLenis(lenis);
 
       lenis.on("scroll", ScrollTrigger.update);
       const tick = (time: number) => lenis.raf(time * 1000);
@@ -73,6 +75,7 @@ export default function SmoothScroll() {
         document.removeEventListener("click", onClick);
         gsap.ticker.remove(tick);
         gsap.ticker.lagSmoothing(500, 33);
+        registerLenis(null);
         lenis.destroy();
       };
     });
