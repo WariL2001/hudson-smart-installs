@@ -63,7 +63,7 @@ export default function ContactPage() {
                 We will confirm timing and pricing
               </h2>
               <div className="mt-4">
-                <ContactForm />
+                <ContactForm tone="light" />
               </div>
             </div>
           </div>

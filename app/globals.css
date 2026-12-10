@@ -79,6 +79,23 @@ body {
   letter-spacing: -0.02em;
 }
 
+/* ===== Night sections (homepage, design/prototype.html) ===== */
+.h2-display {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.lede {
+  margin-top: 14px;
+  max-width: 62ch;
+  font-size: 17px;
+  color: var(--color-night-muted);
+}
+
 /* ===== Card surface ===== */
 .card-surface {
   @apply bg-white shadow-md rounded-2xl border border-brand-navy/10 transition-all duration-200;

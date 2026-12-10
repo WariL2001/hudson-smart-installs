@@ -8,8 +8,10 @@ export const runtime = "nodejs";
 const schema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
-  phone: z.string().optional(),
-  details: z.string().min(1),
+  phone: z.string().max(40).optional(),
+  town: z.string().max(80).optional(),
+  services: z.array(z.string().max(40)).max(10).optional(),
+  details: z.string().min(1).max(5000),
   hp: z.string().optional(),
 });
 
@@ -55,6 +57,8 @@ await transporter.sendMail({
     `Name: ${parsed.data.name}`,
     `Email: ${parsed.data.email}`,
     `Phone: ${parsed.data.phone ?? "-"}`,
+    `Town: ${parsed.data.town ?? "-"}`,
+    `Services: ${parsed.data.services?.length ? parsed.data.services.join(", ") : "-"}`,
     "",
     parsed.data.details,
   ].join("\n"),
