@@ -7,14 +7,31 @@ import { usePathname } from "next/navigation";
 
 type NavItem = { href: string; label: string };
 
-const NAV: NavItem[] = [
-  { href: "/", label: "Home" },
+/** Homepage sections (prototype nav). Rendered as "#id" on the homepage, "/#id" elsewhere. */
+const SECTIONS: NavItem[] = [
+  { href: "#install", label: "Services" },
+  { href: "#business", label: "Businesses" },
+  { href: "#planner", label: "Camera planner" },
+  { href: "#about", label: "About" },
+  { href: "#faq", label: "FAQ" },
+];
+
+/** Real pages, kept in the drawer and the footer for crawlers and visitors. */
+const PAGES: NavItem[] = [
   { href: "/services", label: "Services" },
-  { href: "/about", label: "About Us" },
-  { href: "/service-areas", label: "Service Areas" },
+  { href: "/about", label: "About us" },
+  { href: "/service-areas", label: "Service areas" },
   { href: "/testimonials", label: "Testimonials" },
   { href: "/contact", label: "Contact" },
 ];
+
+/**
+ * In-page anchors stay plain <a> so SmoothScroll (and the browser) handle them; next/link would
+ * call preventDefault on a hash link. Links to another page use next/link.
+ */
+function NavLink({ href, ...rest }: React.ComponentProps<"a"> & { href: string }) {
+  return href.startsWith("#") ? <a href={href} {...rest} /> : <Link href={href} {...rest} />;
+}
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -33,11 +50,26 @@ export default function Navbar() {
     menuButtonRef.current?.focus();
   };
 
-  // A link to the current page closes the drawer without a route change, so focus
-  // must be restored here. Real navigations keep Next.js's own focus handling.
+  // On the homepage section links are plain "#id" anchors (smooth-scrolled by SmoothScroll on
+  // desktop); on other pages they point back to "/#id".
+  const onHome = pathname === "/";
+  const sectionHref = (href: string) => (onHome ? href : `/${href}`);
+
+  // Closing the drawer makes it inert, which drops focus. Move focus where the link went:
+  // the section for in-page anchors, the menu button for a link to the current page.
+  // Real navigations keep Next.js's own focus handling.
   const onDrawerLinkClick = (href: string) => () => {
-    if (href === pathname) closeMenu();
-    else setOpen(false);
+    setOpen(false);
+    if (href.startsWith("#")) {
+      requestAnimationFrame(() => {
+        const target = document.getElementById(href.slice(1));
+        if (!target) return;
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+      });
+    } else if (href === pathname) {
+      menuButtonRef.current?.focus();
+    }
   };
 
   useEffect(() => {
@@ -56,85 +88,69 @@ export default function Navbar() {
     if (open && panelRef.current) panelRef.current.focus();
   }, [open]);
 
-  const isActive = (item: NavItem) => pathname === item.href;
+  const quoteHref = sectionHref("#quote");
 
   // backdrop-blur makes the header the containing block of the fixed drawer, so the closed
   // drawer sits off-canvas inside it. overflow-x-clip hides it without making the header a
   // scroll container (sticky keeps working) and leaves the open drawer's full height visible.
   return (
-    <header className="sticky top-0 z-[1100] overflow-x-clip border-b border-brand-navy/10 bg-brand-cream/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-        <Link href="/" className="flex items-center" aria-label="Hudson Smart Installs Home">
+    <header className="sticky top-0 z-[1100] overflow-x-clip border-b border-white/10 bg-night-ink/85 text-night-text backdrop-blur">
+      <div className="mx-auto flex max-w-[1240px] items-center gap-5 px-4 py-3 md:px-[5vw]">
+        <NavLink
+          href={onHome ? "#top" : "/"}
+          className="flex shrink-0 items-center rounded-xl bg-brand-cream px-1.5 py-1"
+          aria-label="Hudson Smart Installs home"
+        >
           <Image
             src="/logohsi.png"
             alt="Hudson Smart Installs"
-            // logohsi.png is a 1024px square whose artwork (870x525) sits in transparent padding.
-            // The box shows the artwork at 48px tall without touching the file: the square is
-            // scaled to 94px and cropped to 94x48 at the artwork's vertical position (.logo-crop in
-            // globals.css). A fixed box reserves the exact space before load, so nothing shifts.
+            // logohsi.png has navy lettering, so on the night header it sits on a light plate
+            // (design/PLAN.md). The file is a 1024px square whose artwork (870x525) sits in
+            // transparent padding: the box shows the artwork 48px tall without touching the file
+            // (.logo-crop in globals.css). The fixed box reserves its space, so nothing shifts.
             width={94}
             height={94}
             preload
             className="logo-crop h-12 w-[94px]"
           />
-        </Link>
+        </NavLink>
 
-        <div className="ml-auto hidden items-center gap-6 md:flex">
-          <nav className="flex items-center gap-6 text-sm font-semibold text-ink-700">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive(item) ? "page" : undefined}
-                className={cn(
-                  "transition hover:text-brand-orange",
-                  isActive(item) && "text-brand-orange"
-                )}
-              >
-                {item.label}
-              </Link>
+        <nav aria-label="Main" className="ml-auto hidden lg:block">
+          <ul className="flex items-center gap-6 text-[15px]">
+            {SECTIONS.map((item) => (
+              <li key={item.href}>
+                <NavLink href={sectionHref(item.href)} className="text-night-muted transition hover:text-night-text">
+                  {item.label}
+                </NavLink>
+              </li>
             ))}
-          </nav>
-          <Link href="/contact" className="btn btn-primary">
-            Request a Free Quote
-          </Link>
-        </div>
+          </ul>
+        </nav>
 
-        <div className="ml-auto flex items-center gap-2 md:hidden">
-          <Link
-            href="/contact"
-            className="rounded-full bg-brand-orange px-3 py-2 text-xs font-semibold text-night-ink shadow-sm"
-          >
-            Free Quote
-          </Link>
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <a href="tel:+15513047001" className="hidden text-[15px] font-semibold text-night-text hover:text-signal xl:inline">
+            (551) 304-7001
+          </a>
+          <NavLink href={quoteHref} className="btn btn-primary min-h-11 px-[18px] text-[15px]">
+            Free quote
+          </NavLink>
           <button
             ref={menuButtonRef}
             type="button"
             aria-label="Open menu"
             aria-expanded={open}
             aria-controls="mobile-drawer"
-            className="rounded-lg p-2 text-ink-700 hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-brand-orange/40"
+            className="grid size-11 place-items-center rounded-lg text-night-text hover:bg-white/10 lg:hidden"
             onClick={() => setOpen(true)}
           >
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M4 7h16M4 12h16M4 17h16"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
+              <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </button>
         </div>
       </div>
 
-      {open && (
-        <div
-          aria-hidden
-          className="fixed inset-0 z-40 bg-black/40 md:hidden"
-          onClick={closeMenu}
-        />
-      )}
+      {open && <div aria-hidden className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={closeMenu} />}
 
       <aside
         id="mobile-drawer"
@@ -145,17 +161,17 @@ export default function Navbar() {
         tabIndex={-1}
         inert={!open}
         className={cn(
-          "fixed right-0 top-0 z-50 h-dvh w-80 transform bg-brand-navy text-white shadow-xl transition-transform duration-200 md:hidden",
+          "fixed right-0 top-0 z-50 flex h-dvh w-80 max-w-[85vw] flex-col overflow-y-auto border-l border-night-line bg-night-band text-night-text shadow-xl transition-transform duration-200 lg:hidden",
           open ? "translate-x-0" : "translate-x-full"
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
           <span id="mobile-drawer-title" className="text-sm font-semibold uppercase tracking-[0.18em]">
             Menu
           </span>
           <button
             type="button"
-            className="inline-flex items-center justify-center rounded-lg p-2 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/40"
+            className="grid size-11 place-items-center rounded-lg hover:bg-white/10"
             aria-label="Close menu"
             onClick={closeMenu}
           >
@@ -165,32 +181,51 @@ export default function Navbar() {
           </button>
         </div>
 
-        <nav className="flex flex-col gap-1 p-4 text-sm">
-          {NAV.map((item) => (
+        <nav aria-label="Menu" className="flex flex-col gap-1 p-4 text-[15px]">
+          {SECTIONS.map((item) => {
+            const href = sectionHref(item.href);
+            return (
+              <NavLink
+                key={item.href}
+                href={href}
+                onClick={onDrawerLinkClick(href)}
+                className="flex min-h-11 items-center rounded-lg px-3 transition-colors hover:bg-white/10"
+              >
+                {item.label}
+              </NavLink>
+            );
+          })}
+
+          <NavLink
+            href={quoteHref}
+            onClick={onDrawerLinkClick(quoteHref)}
+            className="btn btn-primary mt-3 min-h-12 text-[15px]"
+          >
+            Get a free quote
+          </NavLink>
+          <a href="tel:+15513047001" className="btn btn-ghost mt-2 min-h-12 text-[15px]">
+            Call (551) 304-7001
+          </a>
+
+          <p className="mt-6 px-3 text-xs font-semibold uppercase tracking-[0.18em] text-night-muted">Pages</p>
+          {PAGES.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               onClick={onDrawerLinkClick(item.href)}
+              aria-current={pathname === item.href ? "page" : undefined}
               className={cn(
-                "rounded-lg px-3 py-2 transition-colors hover:bg-white/10",
-                isActive(item) ? "bg-white/10 font-semibold" : "text-white"
+                "flex min-h-11 items-center rounded-lg px-3 text-night-muted transition-colors hover:bg-white/10 hover:text-night-text",
+                pathname === item.href && "bg-white/10 text-night-text"
               )}
             >
               {item.label}
             </Link>
           ))}
 
-          <Link
-            href="/contact"
-            onClick={onDrawerLinkClick("/contact")}
-            className="mt-3 rounded-full bg-brand-orange px-3 py-2 text-center text-sm font-semibold text-night-ink"
-          >
-            Request a Free Quote
-          </Link>
-
-          <div className="mt-4 border-t border-white/10 pt-3 text-xs opacity-80">
-            <p>Mon-Sat - 8:00 AM - 6:00 PM</p>
-            <p>Jersey City + North Jersey</p>
+          <div className="mt-4 border-t border-white/10 px-3 pt-3 text-xs text-night-muted">
+            <p>Mon-Sat, 8:00 AM - 6:00 PM</p>
+            <p>Jersey City and North Jersey</p>
           </div>
         </nav>
       </aside>
