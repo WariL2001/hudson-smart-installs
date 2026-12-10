@@ -53,6 +53,9 @@ export default function SmoothScroll() {
 
       // Same-page anchor links: scroll through Lenis. Lenis subtracts the html
       // scroll-padding-top (header height + 1rem), so no extra offset is needed here.
+      // Focus moves to the target right away (without scrolling), so nothing is left pending:
+      // an interrupted scroll cannot lose focus and a later Tab is never overridden.
+      // Keyboard activation (click event with detail 0) jumps instantly instead of animating.
       const onClick = (e: MouseEvent) => {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         const link = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
@@ -61,7 +64,8 @@ export default function SmoothScroll() {
         if (!link || !target) return;
         e.preventDefault();
         history.pushState(null, "", link.hash);
-        lenis.scrollTo(target, { onComplete: () => focusTarget(target) });
+        focusTarget(target);
+        lenis.scrollTo(target, { immediate: e.detail === 0 });
       };
       document.addEventListener("click", onClick);
 
