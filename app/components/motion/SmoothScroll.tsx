@@ -1,7 +1,22 @@
 "use client";
 
+import { useEffect } from "react";
 import Lenis from "lenis";
 import { gsap, ScrollTrigger, useGSAP, MOTION_QUERIES } from "./gsap";
+
+const HEADER_SELECTOR = "body > header";
+
+function headerHeight() {
+  return document.querySelector(HEADER_SELECTOR)?.getBoundingClientRect().height ?? 0;
+}
+
+/** Move focus to an in-page anchor target so keyboard and screen-reader users land there too. */
+function focusTarget(el: HTMLElement) {
+  if (!el.hasAttribute("tabindex") && !el.matches("a[href], button, input, select, textarea")) {
+    el.setAttribute("tabindex", "-1");
+  }
+  el.focus({ preventScroll: true });
+}
 
 /**
  * Lenis smooth scrolling, desktop only and never with reduced motion.
@@ -9,24 +24,49 @@ import { gsap, ScrollTrigger, useGSAP, MOTION_QUERIES } from "./gsap";
  *
  * One shared update loop: GSAP's ticker drives Lenis, and Lenis scroll events
  * update ScrollTrigger. No separate requestAnimationFrame loop.
+ *
+ * On every device the sticky header's height is published as --header-h, which
+ * native anchor scrolling uses through scroll-padding-top (see globals.css).
  */
 export default function SmoothScroll() {
+  useEffect(() => {
+    const header = document.querySelector(HEADER_SELECTOR);
+    if (!header) return;
+    const publish = () =>
+      document.documentElement.style.setProperty("--header-h", `${headerHeight()}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
+
   useGSAP(() => {
     const mm = gsap.matchMedia();
 
     mm.add(MOTION_QUERIES.desktop, () => {
-      const lenis = new Lenis({
-        autoRaf: false,
-        // In-page anchor links scroll through Lenis, clear of the sticky header.
-        anchors: { offset: -80 },
-      });
+      const lenis = new Lenis({ autoRaf: false });
 
       lenis.on("scroll", ScrollTrigger.update);
       const tick = (time: number) => lenis.raf(time * 1000);
       gsap.ticker.add(tick);
       gsap.ticker.lagSmoothing(0);
 
+      // Same-page anchor links: scroll through Lenis. Lenis subtracts the html
+      // scroll-padding-top (header height + 1rem), so no extra offset is needed here.
+      const onClick = (e: MouseEvent) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const link = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+        const id = link ? decodeURIComponent(link.hash.slice(1)) : "";
+        const target = id ? document.getElementById(id) : null;
+        if (!link || !target) return;
+        e.preventDefault();
+        history.pushState(null, "", link.hash);
+        lenis.scrollTo(target, { onComplete: () => focusTarget(target) });
+      };
+      document.addEventListener("click", onClick);
+
       return () => {
+        document.removeEventListener("click", onClick);
         gsap.ticker.remove(tick);
         gsap.ticker.lagSmoothing(500, 33);
         lenis.destroy();

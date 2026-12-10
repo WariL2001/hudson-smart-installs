@@ -26,7 +26,8 @@
 }
 
 /* ===== Base ===== */
-html { scroll-padding-top: 5rem; } /* keep anchor targets clear of the sticky header */
+/* Keep anchor targets clear of the sticky header (--header-h is measured by SmoothScroll). */
+html { scroll-padding-top: calc(var(--header-h, 5rem) + 1rem); }
 /* Native smooth anchor scrolling only when Lenis is not running and motion is allowed. */
 @media (prefers-reduced-motion: no-preference) {
   html:not(.lenis) { scroll-behavior: smooth; }
