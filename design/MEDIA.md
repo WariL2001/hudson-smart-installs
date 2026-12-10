@@ -1,0 +1,30 @@
+# Homepage media slots
+
+Every image or video the new homepage needs. Until a file exists, the page shows a labeled
+placeholder (`app/components/home/MediaSlot.tsx`) that reserves the final aspect ratio, so
+dropping in the real file causes no layout shift.
+
+Rules (AGENTS.md):
+- **Higgsfield** = atmosphere and illustration only. Never presented as a customer's home or a
+  finished job. Estimate the cost and get the owner's approval before each generation; video
+  always needs explicit approval.
+- **Real photo** = jobs and the owner. Never AI.
+- Files go in `public/media/<section>/`: WebP/AVIF images, MP4 + WebM video, a lighter mobile
+  version and a poster for every video.
+
+| Slot | Section | Purpose | Size and format | Source | Status |
+|---|---|---|---|---|---|
+| **H1** | Hero (`Hero.tsx`) | Scroll-scrubbed night clip: slow push-in on a Hudson County row house at dusk, windows warming up, faint cyan light along the eaves. No people, text or logos. | 6-8 s, 1920x1080 (desktop only), 24 fps, H.264 MP4 + VP9 WebM, keyframe every 8 frames, no audio | Higgsfield (video, needs approval) | Neutral placeholder clip from `scripts/make-placeholder-hero.mjs` |
+| **H1-poster** | Hero | First frame of H1. LCP image on every device; the only hero media on mobile and with reduced motion. | 1920x1080 source, served as AVIF/WebP by next/image (640-1920 w) | From H1 | Placeholder (`public/media/hero/hero-poster.webp`) |
+| **H2** | Lights on (`LightsOn.tsx`) | The house at night with everything on: room lights, TV glow, camera status LEDs, porch light. | Desktop 16:9, 2400x1350; mobile 4:5, 1200x1500. AVIF + WebP | Higgsfield (image) | Labeled placeholder |
+| **H3** | Lights on | The same frame as H2 with the lights off. Generate H2 first, then edit it, so the two line up pixel for pixel. | Same sizes as H2 | Higgsfield (image edit of H2) | Labeled placeholder |
+| **P1** | Before/after (`Proof.tsx`) | A real network closet, rack or wall before the job. | 16:10, 1600x1000. AVIF + WebP | Real photo (owner) | Labeled placeholder |
+| **P2** | Before/after | The same spot after the job, same angle and framing as P1. | 16:10, 1600x1000. AVIF + WebP | Real photo (owner) | Labeled placeholder |
+| **A1** | About (`About.tsx`) | The owner at work on a job. Shown 4:5 on desktop, cropped to 16:10 on mobile, so keep the subject centered. | 4:5, 1200x1500. AVIF + WebP | Real photo (owner) | Labeled placeholder |
+
+No media needed (vector, drawn in code): install scene, businesses street, camera planner.
+
+## Old homepage images
+
+The new homepage uses none of the old images. See the deletion list in the redesign notes; nothing
+has been deleted yet.
