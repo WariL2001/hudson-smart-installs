@@ -26,16 +26,22 @@ export const ZONES: Zone[] = [
   { n: "Sidewalk", x: 150, y: 375 },
 ];
 
+/**
+ * Starting layouts, found by searching mounts on the house walls and the lot's fence corners with the
+ * geometry below. "front": the street side (front door, driveway, sidewalk, right side), about 36% of
+ * the yard. "full": every key spot and about two-thirds of the yard; the far corners stay out of range
+ * of any lens, as they would with real cameras.
+ */
 export const PRESETS: Record<2 | 4, Camera[]> = {
   2: [
-    { x: 194, y: 296, a: 25, l: "wide" },
-    { x: 456, y: 114, a: 205, l: "wide" },
+    { x: 26, y: 384, a: 340, l: "tele" }, // front-left fence corner, down the front of the house
+    { x: 614, y: 384, a: 220, l: "std" }, // front-right fence corner, driveway and right side
   ],
   4: [
-    { x: 194, y: 296, a: 40, l: "wide" },
-    { x: 456, y: 296, a: 110, l: "wide" },
-    { x: 194, y: 114, a: 225, l: "wide" },
-    { x: 456, y: 114, a: 300, l: "wide" },
+    { x: 614, y: 26, a: 140, l: "std" }, // back-right fence corner, backyard and right side
+    { x: 26, y: 384, a: 320, l: "std" }, // front-left fence corner, left side gate and sidewalk
+    { x: 396, y: 114, a: 220, l: "std" }, // back wall, backyard toward the left
+    { x: 254, y: 296, a: 20, l: "tele" }, // front wall by the door, front door and driveway
   ],
 };
 

@@ -317,8 +317,6 @@ From the homepage adversarial review (Codex, base `bc5d42b`, 2026-12-10). All fi
    (for example Vercel KV / Upstash).
 
 Other open items:
-- **Planner presets are weak**: the prototype's "4-camera full" covers 34% of the yard (2-camera: 16%).
-  Product decision for the owner: retune the presets or rename them.
 - **Desktop LCP is the headline, not the poster** (desktop Performance 99): the placeholder poster is
   still nearly empty at desktop size. Re-check with the real H1 poster.
 - **Live Google reviews** (section 6 above) are not wired yet; the homepage shows the 5.0 rating and links

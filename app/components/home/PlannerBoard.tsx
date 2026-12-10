@@ -233,10 +233,10 @@ export default function PlannerBoard() {
             Remove selected
           </button>
           <button type="button" className={toolButton} onClick={() => loadPreset(2)}>
-            2-camera starter
+            2 cameras: front
           </button>
           <button type="button" className={toolButton} onClick={() => loadPreset(4)}>
-            4-camera full
+            4 cameras: whole yard
           </button>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-3.5 text-sm text-night-muted">
