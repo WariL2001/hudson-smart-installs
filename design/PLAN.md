@@ -296,3 +296,36 @@ Every section commit is checked against these targets on a production build (pre
 10. FAQ and JSON-LD
 11. Media generation and optimization pass (with approvals)
 12. Subpage restyle, then a Lighthouse and a11y pass
+
+## Later
+
+Deferred items. Review findings follow the review rule (highs fixed at once, mediums listed here).
+
+From the homepage adversarial review (Codex, base `bc5d42b`, 2026-12-10). All five are small fixes:
+1. **Install step links hidden by scroll** (`globals.css`, install-step rule). On animated desktop only the
+   active step's paragraph is shown, so the other four "More" links leave the tab order and the
+   accessibility tree. Keep every description visible; highlight the active step only.
+2. **Planner camera on the house wall sees through the house** (`app/lib/planner.ts`, `clampCam`/`hit`).
+   A camera exactly on a wall ignores that wall. Keep cameras a fixed margin outside the footprint.
+3. **Form does not enforce the API limits** (`ContactForm.tsx` vs `/api/contact`). Phone 40, town 80,
+   details 5000 characters are rejected by the API with a generic error. Add `maxLength`, share the
+   limits, and show field-specific errors.
+4. **Sending a revised camera plan duplicates it** (`ContactForm.tsx` prefill). Replace the previous
+   planner summary instead of prepending another.
+5. **No abuse limit on `/api/contact`**: no request-size cap, unbounded name, SMTP `verify()` on every
+   request, honeypot only. Add a body-size cap and field bounds now; a shared rate limit needs a store
+   (for example Vercel KV / Upstash).
+
+Other open items:
+- **Planner presets are weak**: the prototype's "4-camera full" covers 34% of the yard (2-camera: 16%).
+  Product decision for the owner: retune the presets or rename them.
+- **Desktop LCP is the headline, not the poster** (desktop Performance 99): the placeholder poster is
+  still nearly empty at desktop size. Re-check with the real H1 poster.
+- **Live Google reviews** (section 6 above) are not wired yet; the homepage shows the 5.0 rating and links
+  to `/testimonials`.
+- **Motion (`motion/react`) is not installed**: the micro-interactions so far are CSS or GSAP. Add it
+  only when an interaction needs it.
+- **`public/site.webmanifest` points to missing icons** (`/android-chrome-192x192.png`, `-512x512.png`).
+- **Subpages** still use the old light theme under the new night navbar and footer (build order item 12).
+- **Hero encoding notes in section 1 are outdated** (it now uses a keyframe every 8 frames at 1280 px,
+  and mobile is poster-only). Update after the real clip is approved.
