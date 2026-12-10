@@ -5,6 +5,7 @@ import LightsOn from "./components/home/LightsOn";
 import Businesses from "./components/home/Businesses";
 import CameraPlanner from "./components/home/CameraPlanner";
 import Proof from "./components/home/Proof";
+import About from "./components/home/About";
 import Quote from "./components/home/Quote";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function Home() {
       <Businesses />
       <CameraPlanner />
       <Proof />
+      <About />
       <Quote />
     </div>
   );
