@@ -3,7 +3,7 @@ import Image from "next/image";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Customer Testimonials | Hudson Smart Installs",
+  title: "Customer Testimonials",
   description:
     "Read customer reviews for Hudson Smart Installs. Homeowners and small businesses across North Jersey rate our low-voltage installations 5.0 on Google.",
 };
