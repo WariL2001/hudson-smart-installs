@@ -89,7 +89,9 @@ export default function ContactForm({ tone = "light" }: { tone?: Tone }) {
   }
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} className="grid gap-4">
+    // method/action are the no-JS fallback: before hydration the browser POSTs the form to the API
+    // (never a GET that would put the visitor's details in the URL). With JS, handleSubmit sends JSON.
+    <form ref={formRef} onSubmit={handleSubmit} method="post" action="/api/contact" className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={id("name")} className={s.label}>Name</label>

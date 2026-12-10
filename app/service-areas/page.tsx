@@ -4,6 +4,7 @@ import ServiceAreaMap from "../components/ServiceAreaMap";
 import { COUNTIES } from "../lib/service-areas";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/service-areas" },
   title: "Service Areas",
   description:
     "Service areas across North Jersey including Hudson, Essex, and Bergen counties. Hudson Smart Installs serves homes and small businesses with low-voltage installation services.",

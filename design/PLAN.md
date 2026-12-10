@@ -351,3 +351,16 @@ Other open items:
 - **Motion (`motion/react`) is not installed**: the micro-interactions so far are CSS or GSAP. Add it
   only when an interaction needs it.
 - **Subpages** still use the old light theme under the new night navbar and footer (build order item 12).
+
+From the final Codex adversarial review (2026-12-10, branch vs `main`; highs fixed: per-page
+canonicals, and a native POST fallback for the quote form):
+- **Quote field limits:** the API caps phone 40, town 80 and details 5,000 characters, but the form
+  doesn't enforce them and shows a generic error on any 400. Share the limits (`maxLength`) and
+  return field-specific errors.
+- **Planner hand-off repeats:** sending a revised camera plan prepends it to the earlier one, so the
+  email can carry two conflicting plans. Keep the generated plan separate and replace it.
+- **Install scene keyboard access:** inactive steps are `display: none` on desktop, so their service
+  links can't be reached by Tab. Keep them focusable, or add step controls.
+- **`ffmpeg-static` in dependencies:** its install script downloads a binary; a failed download could
+  break a clean Vercel install. Move the encoders' tooling to devDependencies or a separate package.
+- **Open Graph `url`** is still "/" on every page (inherited from the layout).

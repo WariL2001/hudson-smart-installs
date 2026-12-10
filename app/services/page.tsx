@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/services" },
   title: "Security Cameras, Cabling, Smart Home Services in NJ",
   description:
     "Low-voltage installation services in North Jersey including security cameras, structured cabling, smart home devices, access control, TV mounting, and low-voltage electrical work.",

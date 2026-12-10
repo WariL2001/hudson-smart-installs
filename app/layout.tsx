@@ -55,9 +55,7 @@ export const metadata: Metadata = {
       "Essex County",
       "Bergen County",
     ],
-    alternates: {
-      canonical: "/",
-    },
+    // Each page sets its own self-referencing canonical (alternates.canonical in its metadata).
     openGraph: {
       title: "Hudson Smart Installs",
       description:

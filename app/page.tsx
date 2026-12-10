@@ -11,6 +11,7 @@ import Faq from "./components/home/Faq";
 import Quote from "./components/home/Quote";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/" },
   title: "Low Voltage Installation in North Jersey | Hudson Smart Installs",
   description:
     "Low-voltage installation and maintenance for homes and small businesses in North Jersey. Security cameras, structured cabling, smart home devices, access control, TV mounting, and more.",

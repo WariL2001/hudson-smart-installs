@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { GOOGLE_PLACE_ID, GOOGLE_REVIEW_URL, SHOW_GOOGLE_REVIEWS } from "../lib/site-config";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/testimonials" },
   title: "Customer Testimonials",
   description:
     "Read customer reviews for Hudson Smart Installs. Homeowners and small businesses across North Jersey rate our low-voltage installations 5.0 on Google.",
