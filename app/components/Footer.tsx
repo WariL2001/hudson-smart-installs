@@ -1,11 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
+import { GOOGLE_REVIEW_URL, SHOW_GOOGLE_REVIEWS } from "../lib/site-config";
 
 const PAGES = [
   { href: "/services", label: "Services" },
   { href: "/about", label: "About us" },
   { href: "/service-areas", label: "Service areas" },
-  { href: "/testimonials", label: "Testimonials" },
+  // /testimonials is live Google reviews: listed only while SHOW_GOOGLE_REVIEWS is on.
+  ...(SHOW_GOOGLE_REVIEWS ? [{ href: "/testimonials", label: "Testimonials" }] : []),
   { href: "/contact", label: "Contact" },
 ];
 
@@ -70,14 +72,11 @@ export default function Footer() {
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Link href="/privacy" className="hover:text-night-text">Privacy</Link>
           <Link href="/terms" className="hover:text-night-text">Terms</Link>
-          <a
-            href="https://g.page/r/Ca8MnC9PLM60EAE/review"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-night-text"
-          >
-            Leave a Google review
-          </a>
+          {SHOW_GOOGLE_REVIEWS && (
+            <a href={GOOGLE_REVIEW_URL} target="_blank" rel="noopener noreferrer" className="hover:text-night-text">
+              Leave a Google review
+            </a>
+          )}
         </div>
       </div>
     </footer>

@@ -1,5 +1,6 @@
 // app/sitemap.ts
 import type { MetadataRoute } from "next";
+import { SHOW_GOOGLE_REVIEWS } from "./lib/site-config";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.hudsonsmartinstalls.com";
@@ -32,12 +33,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.6,
     },
-    {
-      url: `${SITE_URL}/testimonials`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.6,
-    },
+    // Live Google reviews: listed only while SHOW_GOOGLE_REVIEWS is on (app/lib/site-config.ts).
+    ...(SHOW_GOOGLE_REVIEWS
+      ? [{ url: `${SITE_URL}/testimonials`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.6 }]
+      : []),
     {
       url: `${SITE_URL}/contact`,
       lastModified: now,

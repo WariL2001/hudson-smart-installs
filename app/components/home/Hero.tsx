@@ -2,6 +2,7 @@ import { getImageProps } from "next/image";
 import { preload } from "react-dom";
 import HeroScrubVideo from "./HeroScrubVideo";
 import OwlFlight from "./OwlFlight";
+import { SHOW_GOOGLE_REVIEWS } from "../../lib/site-config";
 
 // Slot H1 in design/MEDIA.md: Higgsfield night pull-back (camera close-up -> house -> block ->
 // aerial with Manhattan). Encoded by scripts/encode-hero.mjs. AI atmosphere, not a customer's home.
@@ -16,8 +17,9 @@ const MEDIA = {
 // so the swap to the scroll video on desktop is seamless.
 const PORTRAIT = "(max-width: 900px) and (orientation: portrait)";
 
+// The Google rating shows only while SHOW_GOOGLE_REVIEWS is on (app/lib/site-config.ts).
 const trust = [
-  { label: "5.0 on Google", icon: "star" },
+  ...(SHOW_GOOGLE_REVIEWS ? [{ label: "5.0 on Google", icon: "star" } as const] : []),
   { label: "Homes & small businesses", icon: "check" },
   { label: "Owner on every job", icon: "check" },
 ] as const;

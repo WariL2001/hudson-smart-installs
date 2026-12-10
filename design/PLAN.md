@@ -302,8 +302,10 @@ Every section commit is checked against these targets on a production build (pre
 ## Copy and claims checklist
 - The site must never say "licensed" or "insured". The current code is clean, and the prototype
   doesn't say it either. Re-check on each section.
-- Confirm "LLC" in the footer, "Owner on every job" and "5.0 on Google". The last one is shown
-  next to live data.
+- Confirm "LLC" in the footer, "Owner on every job" and "5.0 on Google". Everything tied to the Google
+  Business Profile (rating, review links, /testimonials, the Maps links in the JSON-LD) is behind one
+  switch, `SHOW_GOOGLE_REVIEWS` in `app/lib/site-config.ts`: off since 2026-12-10, while the profile is
+  suspended. The JSON-LD never carries a rating.
 - The phone number `(551) 304-7001` and the GA tag stay as they are.
 
 ## Build order (one commit per item, `/codex:adversarial-review` after each)

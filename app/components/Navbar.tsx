@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { SHOW_GOOGLE_REVIEWS } from "../lib/site-config";
 
 type NavItem = { href: string; label: string };
 
@@ -21,7 +22,8 @@ const PAGES: NavItem[] = [
   { href: "/services", label: "Services" },
   { href: "/about", label: "About us" },
   { href: "/service-areas", label: "Service areas" },
-  { href: "/testimonials", label: "Testimonials" },
+  // /testimonials is live Google reviews: listed only while SHOW_GOOGLE_REVIEWS is on.
+  ...(SHOW_GOOGLE_REVIEWS ? [{ href: "/testimonials", label: "Testimonials" }] : []),
   { href: "/contact", label: "Contact" },
 ];
 

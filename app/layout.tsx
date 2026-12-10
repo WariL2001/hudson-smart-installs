@@ -7,6 +7,7 @@ import Footer from "./components/Footer";
 import MobileCta from "./components/MobileCta";
 import SmoothScroll from "./components/motion/SmoothScroll";
 import { Archivo, Inter } from "next/font/google";
+import { GOOGLE_MAPS_URL, SHOW_GOOGLE_REVIEWS } from "./lib/site-config";
 
 // Variable fonts. adjustFontFallback sizes the local fallback font to match the
 // metrics of the web font, so text does not shift (CLS) when the font swaps in.
@@ -93,10 +94,8 @@ export const metadata: Metadata = {
   
 
 
-const GOOGLE_PLACE_ID = "ChIJY_V_ThTzww0RrwycL08szrQ";
-const GOOGLE_MAPS_URL = `https://www.google.com/maps/place/?q=place_id:${GOOGLE_PLACE_ID}`;
-
-// Service-area business: no street address, no rating or review count.
+// Service-area business: no street address, and never a rating or review count. The Google Maps
+// profile links appear only while SHOW_GOOGLE_REVIEWS is on (app/lib/site-config.ts).
 const localBusinessJsonLd = {
   "@context": "https://schema.org",
   "@type": "LocalBusiness",
@@ -115,8 +114,7 @@ const localBusinessJsonLd = {
     "@type": "AdministrativeArea",
     name: `${name}, NJ`,
   })),
-  hasMap: GOOGLE_MAPS_URL,
-  sameAs: [GOOGLE_MAPS_URL],
+  ...(SHOW_GOOGLE_REVIEWS ? { hasMap: GOOGLE_MAPS_URL, sameAs: [GOOGLE_MAPS_URL] } : {}),
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
