@@ -6,6 +6,7 @@ import Businesses from "./components/home/Businesses";
 import CameraPlanner from "./components/home/CameraPlanner";
 import Proof from "./components/home/Proof";
 import About from "./components/home/About";
+import Faq from "./components/home/Faq";
 import Quote from "./components/home/Quote";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default function Home() {
       <CameraPlanner />
       <Proof />
       <About />
+      <Faq />
       <Quote />
     </div>
   );

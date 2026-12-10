@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import ServiceAreaMap from "../components/ServiceAreaMap";
+import { COUNTIES } from "../lib/service-areas";
 
 export const metadata: Metadata = {
   title: "Service Areas",
@@ -8,20 +9,7 @@ export const metadata: Metadata = {
     "Service areas across North Jersey including Hudson, Essex, and Bergen counties. Hudson Smart Installs serves homes and small businesses with low-voltage installation services.",
 };
 
-const counties = [
-  {
-    name: "Hudson County",
-    cities: ["Jersey City", "Hoboken", "Bayonne", "Union City", "Weehawken", "North Bergen", "Kearny"],
-  },
-  {
-    name: "Essex County",
-    cities: ["Newark", "Montclair", "Bloomfield", "East Orange", "West Orange", "Irvington"],
-  },
-  {
-    name: "Bergen County",
-    cities: ["Hackensack", "Fort Lee", "Paramus", "Englewood", "Ridgefield", "Cliffside Park"],
-  },
-];
+const counties = COUNTIES;
 
 export default function ServiceAreasPage() {
   return (

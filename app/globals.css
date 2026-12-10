@@ -116,6 +116,11 @@ body {
 }
 .lights-stage[data-full] .lights-lit { -webkit-mask-image: none; mask-image: none; }
 
+/* FAQ: +/− marker on native <details>. */
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: "+"; color: var(--color-signal); font-size: 22px; line-height: 1; }
+.faq-item[open] summary::after { content: "\2212"; }
+
 /* ===== Card surface ===== */
 .card-surface {
   @apply bg-white shadow-md rounded-2xl border border-brand-navy/10 transition-all duration-200;
