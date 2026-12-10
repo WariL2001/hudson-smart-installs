@@ -108,14 +108,24 @@ body {
 }
 
 /* Lights-on reveal: the lit layer shows through a soft spotlight (LightsOnStage moves it). */
-@property --lx { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
-@property --ly { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
-.lights-stage { --lr: clamp(110px, 22vw, 260px); }
-.lights-lit {
-  -webkit-mask-image: radial-gradient(circle var(--lr) at var(--lx) var(--ly), #000 55%, transparent 100%);
-  mask-image: radial-gradient(circle var(--lr) at var(--lx) var(--ly), #000 55%, transparent 100%);
+/* Lights-on spotlight (LightsOnStage.tsx). The stage is a size container so the window's copy of the
+   lit image can be exactly stage-sized (100cqw x 100cqh). JS moves both by transform; these
+   transforms are the no-JS resting position (centered). */
+.lights-stage { container-type: size; --d: clamp(170px, 28vw, 340px); }
+.lights-spot {
+  position: absolute; left: 0; top: 0; width: var(--d); height: var(--d);
+  border-radius: 50%; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 45%, transparent 100%);
+  transform: translate(calc(50cqw - var(--d) / 2), calc(50cqh - var(--d) / 2));
 }
-.lights-stage[data-full] .lights-lit { -webkit-mask-image: none; mask-image: none; }
+.lights-spot-img {
+  position: absolute; left: 0; top: 0; width: 100cqw; height: 100cqh;
+  transform: translate(calc(var(--d) / 2 - 50cqw), calc(var(--d) / 2 - 50cqh));
+}
+.lights-stage[data-reduced] .lights-spot { display: none; }
+.lights-stage[data-reduced] .lights-dark { transition: opacity 1.2s ease; }
+.lights-stage[data-lit] .lights-dark { opacity: 0; }
 
 /* FAQ: +/− marker on native <details>. */
 .faq-item summary::-webkit-details-marker { display: none; }
