@@ -1,6 +1,7 @@
 import { getImageProps } from "next/image";
 import { preload } from "react-dom";
 import HeroScrubVideo from "./HeroScrubVideo";
+import OwlFlight from "./OwlFlight";
 
 // Slot H1 in design/MEDIA.md: Higgsfield night pull-back (camera close-up -> house -> block ->
 // aerial with Manhattan). Encoded by scripts/encode-hero.mjs. AI atmosphere, not a customer's home.
@@ -50,6 +51,7 @@ export default function Hero() {
           <img {...landscape} className="absolute inset-0 h-full w-full object-cover" />
         </picture>
         <HeroScrubVideo copySelector="[data-hero-copy]" mp4={MEDIA.mp4} webm={MEDIA.webm} />
+        <OwlFlight />
         {/* Scrims keep every line of hero text at 4.5:1 or better on the brightest frame (checked per
             frame by scripts/check-hero-contrast.mjs). Portrait: text spans the width, so a vertical
             scrim. Landscape: text sits on the left, so a left-to-right scrim. */}
@@ -59,6 +61,14 @@ export default function Hero() {
 
       <div data-hero-copy className="mx-auto w-full max-w-6xl px-4 py-20 md:py-28">
         <div className="max-w-2xl">
+          {/* The logo owl at rest (the wing-flap clip's first frame). Shown only where it can fly
+              into the navbar (desktop with motion, see .hero-owl); lazy, so it costs nothing elsewhere. */}
+          <div data-hero-owl="" className="hero-owl" aria-hidden="true">
+            <picture>
+              <source type="image/avif" srcSet="/media/owl/owl-rest.avif" />
+              <img src="/media/owl/owl-rest.webp" alt="" width={576} height={384} loading="lazy" decoding="async" />
+            </picture>
+          </div>
           <h1 id="hero-title">
             <span className="block text-sm font-semibold uppercase tracking-[0.18em] text-brand-orange-soft">
               Low-voltage installation in North Jersey &amp; Hudson County

@@ -96,23 +96,30 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-[1100] overflow-x-clip border-b border-white/10 bg-night-ink/85 text-night-text backdrop-blur">
       <div className="mx-auto flex max-w-[1240px] items-center gap-5 px-4 py-3 md:px-[5vw]">
+        {/* data-nav-logo*: on the homepage, OwlFlight (home/OwlFlight.tsx) lands the flying owl here.
+            The plate is its own layer so it can fade in; the Image stays the resting logo. */}
         <NavLink
           href={onHome ? "#top" : "/"}
-          className="flex shrink-0 items-center rounded-xl bg-brand-cream px-1.5 py-1"
+          className="relative flex shrink-0 items-center rounded-xl px-1.5 py-1"
           aria-label="Hudson Smart Installs home"
+          data-nav-logo=""
         >
-          <Image
-            src="/logohsi.png"
-            alt="Hudson Smart Installs"
-            // logohsi.png has navy lettering, so on the night header it sits on a light plate
-            // (design/PLAN.md). The file is a 1024px square whose artwork (870x525) sits in
-            // transparent padding: the box shows the artwork 48px tall without touching the file
-            // (.logo-crop in globals.css). The fixed box reserves its space, so nothing shifts.
-            width={94}
-            height={94}
-            preload
-            className="logo-crop h-12 w-[94px]"
-          />
+          <span aria-hidden="true" data-logo-plate="" className="absolute inset-0 rounded-xl bg-brand-cream" />
+          <span data-logo-slot="" className="relative block h-12 w-[94px]">
+            <Image
+              src="/logohsi.png"
+              alt="Hudson Smart Installs"
+              // logohsi.png has navy lettering, so on the night header it sits on a light plate
+              // (design/PLAN.md). The file is a 1024px square whose artwork (870x525) sits in
+              // transparent padding: the box shows the artwork 48px tall without touching the file
+              // (.logo-crop in globals.css). The fixed box reserves its space, so nothing shifts.
+              width={94}
+              height={94}
+              preload
+              className="logo-crop h-12 w-[94px]"
+              data-logo-full=""
+            />
+          </span>
         </NavLink>
 
         <nav aria-label="Main" className="ml-auto hidden lg:block">

@@ -49,6 +49,36 @@ body {
   object-position: 50% 45.3%;
 }
 
+/* Owl flight (home/OwlFlight.tsx). The hero owl exists only where it can fly: desktop with motion.
+   Its box is a clip frame (3:2); the folded owl sits 31% in, so the box moves left to line the owl
+   up with the text. A soft light halo keeps the navy owl readable on the night hero, no recolor. */
+.hero-owl { display: none; }
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .hero-owl { display: block; width: 219px; height: 146px; margin: 0 0 18px -68px; }
+  .hero-owl img { width: 100%; height: 100%; }
+}
+.hero-owl img, .owl-flyer {
+  filter: drop-shadow(0 0 1px rgb(255 244 228 / 0.8)) drop-shadow(0 0 18px rgb(255 214 160 / 0.32));
+}
+.owl-flyer {
+  position: fixed; left: 0; top: 0; z-index: 1101; visibility: hidden; pointer-events: none;
+  transform-origin: 50% 50%; will-change: transform, opacity;
+}
+.owl-flyer video, .owl-flyer canvas { width: 100%; height: 100%; }
+.owl-crop { position: absolute; max-width: none; opacity: 0; pointer-events: none; }
+/* Homepage, until OwlFlight takes over (it sets data-owl): no navbar logo at the top, so it does not
+   flash before the owl lands. If the script never runs, it comes back after 4 s. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-js]:not([data-owl]) body:has([data-hero-owl]) [data-nav-logo] {
+    opacity: 0;
+    animation: nav-logo-failsafe 0.4s 4s forwards;
+  }
+}
+@keyframes nav-logo-failsafe { to { opacity: 1; } }
+/* Never hide the logo link from someone tabbing to it. */
+[data-nav-logo]:focus-visible { opacity: 1 !important; }
+[data-nav-logo]:focus-visible [data-logo-plate], [data-nav-logo]:focus-visible [data-logo-full] { opacity: 1 !important; }
+
 /* In the base layer, like Tailwind's own preflight, so utility classes (h-12, w-10, ...) can
    size media. Unlayered, this height:auto beat every utility and blew the logo up to 256px. */
 @layer base {

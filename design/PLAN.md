@@ -59,6 +59,24 @@ If JS is off or `prefers-reduced-motion` is set, the page reads complete.
 
 ---
 
+### Logo owl flight (homepage)
+
+`app/components/home/OwlFlight.tsx` (client, rendered by `Hero.tsx`), media slot O1.
+- **Desktop with motion:** the logo owl rests large above the hero eyebrow (the clip's first frame,
+  `[data-hero-owl]`, shown only under the desktop query so nothing shifts). The first viewport height of
+  scroll moves one fixed flyer along a cubic curve (a swoop right, then into the slot), shrinking, with
+  the wing-flap frames scrubbed to scroll. The clip ends folded, sized so its owl covers the logo's owl;
+  there it cross-fades to the owl cropped from `logohsi.png`, the plate and the wordmark crop fade in, and
+  at the end both crops hand over to the untouched `logohsi.png` `<Image>`. Fully reversible.
+  A custom curve, not MotionPathPlugin: the start point moves with the hero pin, so it is re-read each frame.
+- **Navy owl on the night hero:** a soft light `drop-shadow` halo, no recolor.
+- **Mobile and touch:** no flight, no clip download; the navbar logo fades in once the hero has scrolled
+  under the header (IntersectionObserver).
+- **Reduced motion:** the static navbar logo.
+- **No flash before JS:** an inline script sets `html[data-js]` before paint; CSS hides the homepage
+  navbar logo until `OwlFlight` sets `html[data-owl]`, with a 4 s fail-safe and the logo always shown on
+  keyboard focus.
+
 ## 1. Hero: scroll-scrubbed video
 
 Prototype: a full-bleed night street with an SVG house, sweeping camera cones and the title in the sky.
