@@ -58,8 +58,11 @@ export default function Navbar() {
 
   const isActive = (item: NavItem) => pathname === item.href;
 
+  // backdrop-blur makes the header the containing block of the fixed drawer, so the closed
+  // drawer sits off-canvas inside it. overflow-x-clip hides it without making the header a
+  // scroll container (sticky keeps working) and leaves the open drawer's full height visible.
   return (
-    <header className="sticky top-0 z-[1100] border-b border-brand-navy/10 bg-brand-cream/90 backdrop-blur">
+    <header className="sticky top-0 z-[1100] overflow-x-clip border-b border-brand-navy/10 bg-brand-cream/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
         <Link href="/" className="flex items-center" aria-label="Hudson Smart Installs Home">
           <Image

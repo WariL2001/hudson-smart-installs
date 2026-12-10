@@ -39,9 +39,6 @@ body {
   color: var(--color-ink-900);
   font-family: var(--font-sans);
   letter-spacing: 0.01em;
-  /* The closed mobile drawer sits off-canvas inside the header (backdrop-filter makes the
-     header its containing block). clip, unlike hidden, keeps sticky and pinned elements working. */
-  overflow-x: clip;
 }
 img, svg, video, canvas { display: block; max-width: 100%; height: auto; }
 
