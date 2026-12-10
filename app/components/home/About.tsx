@@ -1,5 +1,9 @@
 import Link from "next/link";
-import MediaSlot from "./MediaSlot";
+
+/** Slot A1, built by scripts/encode-about.mjs: 4:5 at 480 and 800 wide. */
+const PORTRAIT = (ext: "avif" | "webp") => `/media/about/owner-480.${ext} 480w, /media/about/owner-800.${ext} 800w`;
+/** Grid column from 768px (about 45% of the 1240px row), else up to 360px. */
+const PORTRAIT_SIZES = "(min-width: 768px) min(42vw, 520px), 360px";
 
 const FACTS = [
   { title: "Networking first", text: "Cameras and smart devices on a properly set up network" },
@@ -12,10 +16,24 @@ export default function About() {
   return (
     <section id="about" aria-labelledby="about-title" className="bg-night-band px-4 py-[clamp(48px,7vw,104px)] text-night-text md:px-[5vw]">
       <div className="mx-auto grid max-w-[1240px] items-center gap-[clamp(20px,4vw,56px)] md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        {/* Slot A1: a REAL photo of the owner on a job (design/MEDIA.md). Never AI. */}
-        <div className="aspect-[16/10] overflow-hidden rounded-[20px] md:aspect-[4/5]">
-          <MediaSlot slot="A1" label="Owner on a job" source="Real photo" className="h-full" />
-        </div>
+        {/* Slot A1: the owner's portrait (design/MEDIA.md), shown as a portrait, not as a job photo.
+            4:5 everywhere: on phones a smaller image above the text, so the face is never cropped. */}
+        <figure className="max-w-[360px] md:max-w-none">
+          <picture>
+            <source type="image/avif" srcSet={PORTRAIT("avif")} sizes={PORTRAIT_SIZES} />
+            <source type="image/webp" srcSet={PORTRAIT("webp")} sizes={PORTRAIT_SIZES} />
+            <img
+              src="/media/about/owner-480.webp"
+              alt="Wari Lojano, owner of Hudson Smart Installs"
+              width={800}
+              height={1000}
+              loading="lazy"
+              decoding="async"
+              className="aspect-[4/5] h-auto w-full rounded-[20px] border border-night-line bg-night-panel object-cover"
+            />
+          </picture>
+          <figcaption className="mt-2.5 text-sm text-night-muted">Wari Lojano, owner</figcaption>
+        </figure>
         <div>
           <h2 id="about-title" className="h2-display">A field tech who also writes code</h2>
           <p className="lede">
