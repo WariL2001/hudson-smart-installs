@@ -4,6 +4,7 @@ import InstallScene from "./components/home/InstallScene";
 import LightsOn from "./components/home/LightsOn";
 import Businesses from "./components/home/Businesses";
 import CameraPlanner from "./components/home/CameraPlanner";
+import Proof from "./components/home/Proof";
 import Quote from "./components/home/Quote";
 
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export default function Home() {
       <InstallScene />
       <Businesses />
       <CameraPlanner />
+      <Proof />
       <Quote />
     </div>
   );
