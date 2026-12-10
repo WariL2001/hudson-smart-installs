@@ -68,13 +68,14 @@ export default function Navbar() {
           <Image
             src="/logohsi.png"
             alt="Hudson Smart Installs"
-            // logohsi.png is square. These dimensions match what the browser renders today,
-            // so the space reserved before the image loads equals the final size (no layout shift).
-            // The logo's intended display size is decided in the navbar restyle.
-            width={256}
-            height={256}
+            // logohsi.png is a 1024px square whose artwork (870x525) sits in transparent padding.
+            // The box shows the artwork at 48px tall without touching the file: the square is
+            // scaled to 94px and cropped to 94x48 at the artwork's vertical position (.logo-crop in
+            // globals.css). A fixed box reserves the exact space before load, so nothing shifts.
+            width={94}
+            height={94}
             preload
-            className="h-auto w-[256px] object-contain"
+            className="logo-crop h-12 w-[94px]"
           />
         </Link>
 

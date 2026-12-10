@@ -40,7 +40,19 @@ body {
   font-family: var(--font-sans);
   letter-spacing: 0.01em;
 }
-img, svg, video, canvas { display: block; max-width: 100%; height: auto; }
+/* logohsi.png: crop the transparent padding around the artwork (CSS only, file unchanged).
+   Artwork rows 226-750 of 1024, so it starts at 226 / (1024 - 525) = 45.3% of the slack.
+   Used with a box whose width is height x 1024/525, so the full logo width stays visible. */
+.logo-crop {
+  object-fit: cover;
+  object-position: 50% 45.3%;
+}
+
+/* In the base layer, like Tailwind's own preflight, so utility classes (h-12, w-10, ...) can
+   size media. Unlayered, this height:auto beat every utility and blew the logo up to 256px. */
+@layer base {
+  img, svg, video, canvas { display: block; max-width: 100%; height: auto; }
+}
 
 :focus-visible {
   outline: 2px solid var(--color-brand-orange);

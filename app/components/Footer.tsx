@@ -10,9 +10,9 @@ export default function Footer() {
             <Image
               src="/logohsi.png"
               alt="Hudson Smart Installs"
-              width={180}
-              height={62}
-              className="h-10 w-auto object-contain"
+              width={78}
+              height={78}
+              className="logo-crop h-10 w-[78px]"
             />
           </Link>
           <p className="mt-4 text-sm text-ink-700">
