@@ -142,7 +142,8 @@ with camera cones) and three columns (Homes, Shops & restaurants, Small offices)
 
 ## 5. Camera planner
 
-Prototype: a top-view lot SVG where you drag cameras and aim handles. Coverage % is computed on a
+Prototype: a top-view lot SVG where you drag cameras and aim handles. Now drawn over an aerial photo
+of a corner lot (slot PL1 in MEDIA.md), with the geometry measured on the photo. Coverage % is computed on a
 16 px grid with ray-casting against the house walls. There are six key zones, lens presets
 (wide/standard/long range), 2- and 4-camera presets, add/remove, and "Send this plan with my
 quote", which pre-fills the form.
@@ -157,7 +158,8 @@ quote", which pre-fills the form.
 
 - **Mobile:** the board goes full width and the result panel stacks below. `touch-action: none` is
   set on the board only.
-- **Higgsfield media:** none. It is a vector UI.
+- **Higgsfield media:** one aerial still (PL1). The overlay stays vector: soft red mask on blind
+  ground, cyan gradient view cones, top-down camera icons with number badges.
 - **New:** no existing code is replaced.
 
 ## 6. Before / after and reviews
@@ -228,7 +230,7 @@ Prototype: name, phone, email, town, service checkboxes and details.
 
 - Cost is estimated per AGENTS.md (`estimate_*_cost` / CLI) and approved by the owner before each
   generation. Video always needs explicit approval.
-- Everything else is either vector (install scene, street, planner) or **must be real photography**
+- Everything else is either vector (planner overlay) or **must be real photography**
   (before/after, about photo, job gallery).
 
 ## npm packages
@@ -305,8 +307,8 @@ From the homepage adversarial review (Codex, base `bc5d42b`, 2026-12-10). All fi
 1. **Install step links hidden by scroll** (`globals.css`, install-step rule). On animated desktop only the
    active step's paragraph is shown, so the other four "More" links leave the tab order and the
    accessibility tree. Keep every description visible; highlight the active step only.
-2. **Planner camera on the house wall sees through the house** (`app/lib/planner.ts`, `clampCam`/`hit`).
-   A camera exactly on a wall ignores that wall. Keep cameras a fixed margin outside the footprint.
+2. ~~Planner camera on the house wall sees through the house~~ Fixed with the aerial planner
+   (2026-12-10): mounts stay 8 units outside the roof.
 3. **Form does not enforce the API limits** (`ContactForm.tsx` vs `/api/contact`). Phone 40, town 80,
    details 5000 characters are rejected by the API with a generic error. Add `maxLength`, share the
    limits, and show field-specific errors.

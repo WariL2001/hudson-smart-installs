@@ -6,8 +6,8 @@ export default function CameraPlanner() {
       <div className="mx-auto max-w-[1240px]">
         <h2 id="planner-title" className="h2-display">Plan your cameras before I arrive</h2>
         <p className="lede">
-          Drag a camera to move it, drag its small dot to aim it. Red dots are spots no camera sees. When it looks
-          right, send the plan with your quote request.
+          Drag a camera to move it, drag its small dot to aim it. Red shading is ground no camera sees. When it
+          looks right, send the plan with your quote request.
         </p>
         <PlannerBoard />
       </div>

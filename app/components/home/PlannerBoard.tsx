@@ -1,9 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
+  HOUSE,
+  LENS,
+  LOT,
   MAX_CAMERAS,
   PRESETS,
+  VIEW,
   clampCam,
   computeCoverage,
   conePolygon,
@@ -22,22 +26,42 @@ const LENS_OPTIONS: { id: Lens; label: string }[] = [
   { id: "tele", label: "Long range" },
 ];
 
+/** Aerial background (slot PL1 in design/MEDIA.md), the square VIEW, built by scripts/encode-planner.mjs. */
+const AERIAL = (ext: "avif" | "webp") =>
+  [640, 1000, 1600].map((w) => `/media/planner/aerial-${w}.${ext} ${w}w`).join(", ");
+const AERIAL_SIZES = "(min-width: 1240px) 740px, (min-width: 901px) 58vw, 92vw";
+
 const toolButton =
   "min-h-11 rounded-[10px] border border-night-line bg-[#0f2233] px-3.5 text-[15px] font-medium text-night-text hover:border-signal disabled:opacity-50";
 
 /**
- * Interactive camera planner (design/prototype.html): drag a camera to move it, drag its dot to
- * aim it. Keyboard: focus the board, then arrow keys move the selected camera (Shift = faster),
- * [ and ] rotate it, 1-8 select a camera.
+ * Interactive camera planner over an aerial photo of a corner lot: drag a camera to move it, drag
+ * its dot to aim it. Keyboard: focus the board, then arrow keys move the selected camera (Shift =
+ * faster), [ and ] rotate it, 1-8 select a camera. Blind areas are shaded red: the lot minus the
+ * roof minus every camera's view polygon, softened with a blurred mask.
  */
 export default function PlannerBoard() {
   const [cams, setCams] = useState<Camera[]>(() => PRESETS[2].map((c) => ({ ...c })));
   const [sel, setSel] = useState(0);
   const [announce, setAnnounce] = useState("");
+  // Icons, handles and labels grow on narrow boards so they stay readable and easy to grab.
+  const [k, setK] = useState(1);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
 
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = entry.contentRect.width;
+      if (w) setK(Math.min(1.8, Math.max(1, 620 / w)));
+    });
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+
   const coverage = useMemo(() => computeCoverage(cams), [cams]);
+  const cones = useMemo(() => cams.map((c) => conePolygon(c, 64).map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ")), [cams]);
   const selected = cams[sel];
 
   const say = (next: Camera[]) => {
@@ -101,7 +125,7 @@ export default function PlannerBoard() {
       return;
     }
     if (!selected) return;
-    const step = e.shiftKey ? 24 : 8;
+    const step = e.shiftKey ? 48 : 16;
     const moves: Record<string, Partial<Camera>> = {
       ArrowLeft: { x: selected.x - step },
       ArrowRight: { x: selected.x + step },
@@ -125,7 +149,7 @@ export default function PlannerBoard() {
 
   const addCamera = () => {
     if (cams.length >= MAX_CAMERAS) return;
-    const next = [...cams, clampCam({ x: 120, y: 60 + (cams.length % 5) * 60, a: 0, l: "std" })];
+    const next = [...cams, clampCam({ x: 420 + (cams.length % 5) * 100, y: 120, a: 90, l: "std" })];
     setCams(next);
     setSel(next.length - 1);
     say(next);
@@ -153,14 +177,27 @@ export default function PlannerBoard() {
   return (
     <div className="mt-8 grid items-start gap-[clamp(18px,3vw,36px)] min-[901px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <div>
-        <div className="overflow-hidden rounded-[20px] border border-night-line bg-[#0b1926]">
+        <div className="relative aspect-square overflow-hidden rounded-[20px] border border-night-line bg-[#141c22]">
+          <picture>
+            <source type="image/avif" srcSet={AERIAL("avif")} sizes={AERIAL_SIZES} />
+            <source type="image/webp" srcSet={AERIAL("webp")} sizes={AERIAL_SIZES} />
+            <img
+              src="/media/planner/aerial-1000.webp"
+              alt=""
+              width={1600}
+              height={1600}
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </picture>
           <svg
             ref={svgRef}
-            viewBox="0 0 640 420"
-            className="block h-auto w-full touch-none select-none focus-visible:outline-none"
+            viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}
+            className="absolute inset-0 block h-full w-full touch-none select-none focus-visible:outline-none"
             role="application"
             aria-roledescription="camera planner"
-            aria-label={`Top view of a house lot. Camera ${sel + 1} of ${cams.length} selected. Arrow keys move it, [ and ] rotate it, number keys select a camera.`}
+            aria-label={`Aerial view of a corner lot at night: house in the middle, fenced backyard at the top, driveway on the right, front walkway and sidewalk at the bottom. Camera ${sel + 1} of ${cams.length} selected. Arrow keys move it, [ and ] rotate it, number keys select a camera.`}
             tabIndex={0}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -168,61 +205,99 @@ export default function PlannerBoard() {
             onPointerCancel={endDrag}
             onKeyDown={onKeyDown}
           >
-            <rect width="640" height="420" fill="#0b1926" />
-            <rect x="20" y="20" width="600" height="370" rx="6" fill="#10302b" />
-            <rect x="0" y="390" width="640" height="30" fill="#14303d" />
-            <rect x="380" y="290" width="70" height="100" fill="#2a4555" />
-            <rect x="270" y="290" width="30" height="100" fill="#2a4555" />
-            <path d="M20 20h600" stroke="#355b78" strokeWidth="4" strokeDasharray="8 6" />
-            <g>
-              {coverage.blind.map(([x, y]) => (
-                <circle key={`${x}-${y}`} cx={x} cy={y} r={2.6} fill="#ff4f6d" fillOpacity={0.75} />
-              ))}
-            </g>
-            <g>
+            <defs>
+              <filter id="planner-soft" x="-5%" y="-5%" width="110%" height="110%">
+                <feGaussianBlur stdDeviation="7" />
+              </filter>
+              {/* Blind = lot, minus the roof, minus everything a camera sees. */}
+              <mask id="planner-blind" maskUnits="userSpaceOnUse" x={VIEW.x} y={VIEW.y} width={VIEW.w} height={VIEW.h}>
+                <g filter="url(#planner-soft)">
+                  <rect x={LOT.x} y={LOT.y} width={LOT.w} height={LOT.h} fill="#fff" />
+                  <rect x={HOUSE.x} y={HOUSE.y} width={HOUSE.w} height={HOUSE.h} fill="#000" />
+                  {cones.map((pts, i) => (
+                    <polygon key={i} points={pts} fill="#000" />
+                  ))}
+                </g>
+              </mask>
               {cams.map((c, i) => (
+                <radialGradient key={i} id={`planner-cone-${i}`} gradientUnits="userSpaceOnUse" cx={c.x} cy={c.y} r={LENS[c.l].r}>
+                  <stop offset="0" stopColor="#5fd4ff" stopOpacity={i === sel ? 0.7 : 0.58} />
+                  <stop offset="0.6" stopColor="#5fd4ff" stopOpacity={i === sel ? 0.4 : 0.3} />
+                  <stop offset="1" stopColor="#5fd4ff" stopOpacity="0.1" />
+                </radialGradient>
+              ))}
+            </defs>
+
+            <rect x={LOT.x} y={LOT.y} width={LOT.w} height={LOT.h} fill="#ff3d5f" fillOpacity={0.3} mask="url(#planner-blind)" />
+
+            <g>
+              {cones.map((pts, i) => (
                 <polygon
                   key={i}
-                  points={conePolygon(c).map((p) => p.join(",")).join(" ")}
-                  fill="#5fd4ff"
-                  fillOpacity={i === sel ? 0.34 : 0.2}
+                  points={pts}
+                  fill={`url(#planner-cone-${i})`}
                   stroke="#5fd4ff"
-                  strokeOpacity={0.5}
+                  strokeOpacity={i === sel ? 0.75 : 0.35}
+                  strokeWidth={1.5 * k}
+                  strokeLinejoin="round"
                 />
               ))}
             </g>
-            <rect x="200" y="120" width="250" height="170" fill="#2c516e" stroke="#3f6b8c" strokeWidth="3" />
-            <path d="M200 120 325 205 450 120M200 290 325 205 450 290" stroke="#3f6b8c" strokeWidth="2" fill="none" />
-            <g>
+
+            <g fontFamily="Inter, sans-serif" fontWeight={600}>
               {coverage.zones.map((z) => (
-                <circle key={z.n} cx={z.x} cy={z.y} r={7} fill={z.ok ? "#ffcf6b" : "none"} stroke="#ffcf6b" strokeWidth={2.5} />
+                <g key={z.n}>
+                  <circle cx={z.x} cy={z.y} r={11 * k} fill={z.ok ? "#ffcf6b" : "#0b1620"} fillOpacity={z.ok ? 1 : 0.55} stroke="#ffcf6b" strokeWidth={3.5 * k} />
+                  <text
+                    x={z.x}
+                    y={z.y + 30 * k}
+                    textAnchor="middle"
+                    fontSize={15 * k}
+                    fill="#f4f8fb"
+                    stroke="#0b1620"
+                    strokeWidth={4 * k}
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
+                    aria-hidden="true"
+                  >
+                    {z.n}
+                  </text>
+                </g>
               ))}
             </g>
+
             <g>
               {cams.map((c, i) => {
-                const hx = c.x + Math.cos((c.a * Math.PI) / 180) * 34;
-                const hy = c.y + Math.sin((c.a * Math.PI) / 180) * 34;
+                const reach = 84 * k;
+                const hx = c.x + Math.cos((c.a * Math.PI) / 180) * reach;
+                const hy = c.y + Math.sin((c.a * Math.PI) / 180) * reach;
                 const isSel = i === sel;
                 return (
                   <g key={i}>
                     <g data-cam={i} className="cursor-grab active:cursor-grabbing">
-                      {isSel && <line x1={c.x} y1={c.y} x2={hx} y2={hy} stroke="#e6eef4" strokeWidth={2} strokeDasharray="4 3" />}
-                      <circle cx={c.x} cy={c.y} r={16} fill="transparent" />
-                      <circle cx={c.x} cy={c.y} r={isSel ? 11 : 9} fill="#e6eef4" stroke={isSel ? "#5fd4ff" : "#0b1620"} strokeWidth={3} />
-                      <text x={c.x} y={c.y + 4} textAnchor="middle" fontSize={11} fontWeight={700} fontFamily="Inter, sans-serif" fill="#0b1620">
-                        {i + 1}
-                      </text>
+                      {isSel && <line x1={c.x} y1={c.y} x2={hx} y2={hy} stroke="#e6eef4" strokeWidth={2 * k} strokeDasharray={`${6 * k} ${4 * k}`} />}
+                      <circle cx={c.x} cy={c.y} r={36 * k} fill="transparent" />
+                      {/* Top-down camera: mount, body and a lens wedge pointing along the aim. */}
+                      <g transform={`translate(${c.x} ${c.y}) rotate(${c.a}) scale(${1.35 * k})`}>
+                        <rect x={-24} y={-5} width={8} height={10} rx={2} fill="#a9bccb" stroke="#0b1620" strokeWidth={2} />
+                        <rect x={-17} y={-11} width={27} height={22} rx={6} fill="#e6eef4" stroke={isSel ? "#5fd4ff" : "#0b1620"} strokeWidth={isSel ? 3 : 2.5} />
+                        <path d="M9 -7 L22 -12 L22 12 L9 7 Z" fill="#1b3346" stroke="#0b1620" strokeWidth={2} strokeLinejoin="round" />
+                        <rect x={20} y={-9} width={3} height={18} rx={1.5} fill="#5fd4ff" />
+                      </g>
+                      <g transform={`translate(${c.x - 26 * k} ${c.y - 26 * k}) scale(${1.25 * k})`}>
+                        <circle r={10} fill={isSel ? "#5fd4ff" : "#0b1620"} stroke={isSel ? "#0b1620" : "#e6eef4"} strokeWidth={1.5} />
+                        <text y={4.5} textAnchor="middle" fontSize={13} fontWeight={700} fontFamily="Inter, sans-serif" fill={isSel ? "#0b1620" : "#f4f8fb"}>
+                          {i + 1}
+                        </text>
+                      </g>
                     </g>
                     {isSel && (
-                      <circle data-handle={i} cx={hx} cy={hy} r={9} fill="#5fd4ff" stroke="#0b1620" strokeWidth={2} className="cursor-crosshair" />
+                      <circle data-handle={i} cx={hx} cy={hy} r={12 * k} fill="#5fd4ff" stroke="#0b1620" strokeWidth={3 * k} className="cursor-crosshair" />
                     )}
                   </g>
                 );
               })}
             </g>
-            <text x="325" y="410" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="13" fill="#a9bccb">
-              Street
-            </text>
           </svg>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -240,9 +315,9 @@ export default function PlannerBoard() {
           </button>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-3.5 text-sm text-night-muted">
-          <span className="flex items-center gap-1.5"><i aria-hidden="true" className="size-3 rounded-full bg-signal" />Camera view</span>
-          <span className="flex items-center gap-1.5"><i aria-hidden="true" className="size-3 rounded-full bg-alert" />Blind spot</span>
-          <span className="flex items-center gap-1.5"><i aria-hidden="true" className="size-3 rounded-full bg-lamp" />Key spot</span>
+          <span className="flex items-center gap-1.5"><i aria-hidden="true" className="h-3 w-5 rounded-sm bg-[linear-gradient(90deg,#5fd4ffaa,#5fd4ff22)]" />Camera view</span>
+          <span className="flex items-center gap-1.5"><i aria-hidden="true" className="h-3 w-5 rounded-sm bg-alert/50" />Blind area</span>
+          <span className="flex items-center gap-1.5"><i aria-hidden="true" className="size-3 rounded-full border-2 border-lamp" />Key spot</span>
         </div>
       </div>
 
