@@ -1,11 +1,21 @@
 /** Install scene images (slots I0-I5 in design/MEDIA.md), built by scripts/encode-install.mjs. */
 
-/** Desktop stage, 16:9: 1000 and 1600 wide. */
+/**
+ * Desktop canvas: the 2688x1512 render frame placed on a 4752x1980 (2.4:1) canvas, house at 60% of
+ * the height and centred at 40% of the width. The stage covers the viewport with it (see
+ * .install-cover in globals.css), so the house stays left of centre at any desktop aspect.
+ */
+export const INSTALL_CANVAS = { width: 4752, height: 1980, frame: { left: 557, top: 322, width: 2688, height: 1512 } };
+
+/** Desktop stage: the canvas at 1600, 2400 and 3200 wide. */
 export const installSrcSet = (step: number, ext: "avif" | "webp") =>
-  `/media/install/step${step}-1000.${ext} 1000w, /media/install/step${step}-1600.${ext} 1600w`;
+  [1600, 2400, 3200].map((w) => `/media/install/step${step}-${w}.${ext} ${w}w`).join(", ");
 
-/** The stage is the left grid column, shown from 901px up. */
-export const INSTALL_SIZES = "(min-width: 1440px) 760px, 55vw";
+/**
+ * The stage covers the pinned viewport: the canvas is drawn max(100vw, 2.4 x stage height) wide,
+ * about 125-160vw on common desktop screens.
+ */
+export const INSTALL_SIZES = "140vw";
 
-/** Phones, 4:3 crop around the house, one per step (step 1-5). */
+/** Phones: a 5:4 crop around the house (eaves at 90% of the width), 900x720, one per step (1-5). */
 export const installMobile = (step: number, ext: "avif" | "webp") => `/media/install/step${step}-mobile.${ext}`;

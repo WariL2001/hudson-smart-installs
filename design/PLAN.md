@@ -135,10 +135,11 @@ mounts. There is also a progress bar.
 | Part | Component | Notes |
 |---|---|---|
 | Section and steps | `app/components/home/InstallScene.tsx` (server) | `h2` "Watch a full install, room by room" and an `<ol>` of the five steps with full text. Each step gets a "Learn more" link to its subpage or `/services#id`, which keeps internal linking from the current services grid. |
-| Stage | `app/components/home/InstallStage.tsx` (client) | Six aligned renders stacked (bare house, then one per step, cumulative). One GSAP timeline with ScrollTrigger `pin: true`, `scrub: 0.5`: each step's render fades in over the previous one as its text becomes active, with one soft glow pulse on what the step added. A step index callback highlights the active `<li>`. (Replaced the prototype's SVG, 2026-12-10.) |
+| Stage | `app/components/home/InstallStage.tsx` (client) | Six aligned renders stacked (bare house, then one per step, cumulative). One GSAP timeline with ScrollTrigger `pin: true`, `scrub: 0.5`: each step's render fades in over the previous one as its text becomes active, with one soft glow pulse on what the step added. A step index callback highlights the active `<li>`. (Replaced the prototype's SVG, 2026-12-10.) Full-bleed since 2026-12-10: the renders sit on a wider 2.4:1 canvas and cover the viewport-high pinned block (house at 60% of the height, anchored at 40% across, 58% below 1280px); the steps sit on a translucent blurred panel on the right. |
 | Shared data | `app/components/home/install-steps.ts` | The step titles, text and links, used by both. |
 
-- **Mobile:** no pin. Each step carries its own render (4:3 crop), lazy-loaded.
+- **Mobile:** no pin. Each step carries its own render, edge to edge, directly above its text: a 5:4 crop
+  with the house at 90% of the width, the same crop for every step, lazy-loaded.
 - **Reduced motion and wide touch screens:** no pin and no fades. The stage shows the finished
   install; hovering or focusing a step shows that step's render at once. No JS: the finished install.
 - **Replaces:** the "Services" grid and the "Why us" section in `app/page.tsx`. The six service

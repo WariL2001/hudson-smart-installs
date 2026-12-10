@@ -10,10 +10,18 @@
 //    ends, basement windows, centre wall, stair top, door, window), each located by gradient patch
 //    matching. Residuals are at most 3.8 px at 2688 px wide (about 2 px at 1600), so the crossfades
 //    do not jump. Points hidden behind a light cone or redrawn by the generator were dropped.
-// 2. Frame. 2688x1512 (16:9): the step1 frame minus 4 px top and bottom.
-// 3. Export, AVIF + WebP:
-//    desktop  step0-5, 16:9 at 1600x900 and 1000x563 (the stacked, scroll-crossfaded stage)
-//    mobile   step1-5, a 4:3 crop around the house at 900x675 (one image per step in the list)
+// 2. Frame. 2688x1512 (16:9): the step1 frame minus 4 px top and bottom. In it the house (roof peak
+//    to foundation) spans y 76-1260 and the eaves x 630-2058.
+// 3. Desktop canvas (full-bleed stage). 4752x1980 (2.4:1): the frame is placed so the house is 60% of
+//    the canvas height and its centre sits at 40% of the width, so with object-fit: cover and
+//    object-position 40% the house stays left of centre at any desktop aspect up to 2.4:1. Around
+//    the frame, the canvas is filled from a heavily blurred copy of the bare house (step0, no light
+//    cones), edge-extended and darkened from 300 px out; the frame's own edges are feathered into it
+//    over 420 px, so cones fade out instead of smearing. Same fill for every step, so crossfades
+//    stay aligned.
+// 4. Export, AVIF + WebP:
+//    desktop  step0-5, the canvas at 1600, 2400 and 3200 wide
+//    mobile   step1-5, a 5:4 crop around the house (eaves at 90% of the width) at 900x720
 
 import { mkdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -33,18 +41,60 @@ const FIT = {
   5: { a: 0.99881, b: 1.00017, tx: -0.3, ty: -5.6 },
 };
 const FRAME = { width: 2688, height: 1512, top: 4 };
-// 4:3 crop for phones, centred on the house (roof peak at x 1345).
-const MOBILE = { left: 337, top: 0, width: 2016, height: 1512 };
+const CANVAS = { width: 4752, height: 1980, left: 557, top: 322 };
+const FEATHER = 420;
+// 5:4 crop for phones, centred on the house: the eaves (x 630-2058) fill 90% of the width.
+const MOBILE = { left: 551, top: 30, width: 1588, height: 1270 };
 
 const lines = [];
+const fill = await canvasFill();
 for (let i = 0; i <= 5; i++) {
   const png = await aligned(i);
-  for (const [w, h] of [[1600, 900], [1000, 563]]) {
-    await both(sharp(png).resize(w, h, { kernel: "lanczos3" }), `step${i}-${w}`);
+  const wide = await onCanvas(png, fill);
+  for (const w of [1600, 2400, 3200]) {
+    await both(sharp(wide).resize(w, Math.round((w * CANVAS.height) / CANVAS.width), { kernel: "lanczos3" }), `step${i}-${w}`);
   }
-  if (i > 0) await both(sharp(png).extract(MOBILE).resize(900, 675, { kernel: "lanczos3" }), `step${i}-mobile`);
+  if (i > 0) await both(sharp(png).extract(MOBILE).resize(900, 720, { kernel: "lanczos3" }), `step${i}-mobile`);
 }
 console.log(lines.join("\n"));
+
+/** The canvas around the frame: blurred step0, edge-extended, darkened away from the frame. */
+async function canvasFill() {
+  const step0 = await aligned(0);
+  const { data } = await sharp(step0).blur(28).raw().toBuffer({ resolveWithObject: true });
+  const { width: W, height: H, left: L, top: T } = CANVAS;
+  const out = Buffer.alloc(W * H * 3);
+  for (let y = 0; y < H; y++) {
+    const fy = Math.min(FRAME.height - 1, Math.max(0, y - T));
+    const dy = Math.max(0, T - y, y - (T + FRAME.height - 1));
+    for (let x = 0; x < W; x++) {
+      const fx = Math.min(FRAME.width - 1, Math.max(0, x - L));
+      const dx = Math.max(0, L - x, x - (L + FRAME.width - 1));
+      const k = 1 - 0.42 * Math.min(1, Math.max(0, Math.hypot(dx, dy) - 300) / 1200);
+      const o = (y * W + x) * 3, i = (fy * FRAME.width + fx) * 3;
+      for (let c = 0; c < 3; c++) out[o + c] = Math.round(data[i + c] * k);
+    }
+  }
+  return out;
+}
+
+/** One aligned frame laid on the canvas fill, its edges feathered into it. */
+async function onCanvas(png, fillData) {
+  const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+  const { width: W, height: H, left: L, top: T } = CANVAS;
+  const out = Buffer.from(fillData);
+  const ease = (t) => t * t * (3 - 2 * t);
+  for (let fy = 0; fy < FRAME.height; fy++) {
+    const ay = Math.min(fy, FRAME.height - 1 - fy) / FEATHER;
+    for (let fx = 0; fx < FRAME.width; fx++) {
+      const ax = Math.min(fx, FRAME.width - 1 - fx) / FEATHER;
+      const a = ease(Math.min(1, ax, ay));
+      const o = ((fy + T) * W + fx + L) * 3, i = (fy * FRAME.width + fx) * 3;
+      for (let c = 0; c < 3; c++) out[o + c] = Math.round(data[i + c] * a + out[o + c] * (1 - a));
+    }
+  }
+  return sharp(out, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
 
 /** Source image re-sampled into the shared 2688x1512 frame (edge pixels repeat for the few px of shift). */
 async function aligned(i) {

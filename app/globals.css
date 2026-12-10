@@ -137,6 +137,32 @@ body {
 [data-static] .install-step[data-state="active"] { background: var(--color-night-panel); border-color: var(--color-night-line); }
 [data-static] .install-step { transition: none; }
 /* Glow pulse on what each step added; only the desktop timeline makes it visible. */
+/* Install stage (InstallStage.tsx): the 2.4:1 canvas box covers the stage like object-fit: cover,
+   anchored at 40% across (where the house is; further left below 1280px) and centred vertically. Container units keep the
+   images and the glow spots in one box. */
+.install-stage { container-type: size; }
+.install-cover {
+  position: absolute;
+  width: max(100cqw, 240cqh);
+  aspect-ratio: 2.4;
+  left: calc((100cqw - max(100cqw, 240cqh)) * var(--install-x, 0.4));
+  top: calc((100cqh - max(41.6667cqw, 100cqh)) * 0.5);
+}
+/* Narrower desktops: the panel takes a bigger share, so the scene shifts left to keep the house clear. */
+@media (max-width: 1279px) { .install-stage { --install-x: 0.58; } }
+/* The step list on desktop: a translucent dark panel over the scene. */
+@media (min-width: 901px) {
+  .install-panel {
+    width: min(460px, 39vw);
+    padding: 24px;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 20px;
+    background: rgb(7 14 25 / 0.72);
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
+  }
+}
 .install-glow {
   position: absolute; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; opacity: 0; pointer-events: none;
   background: radial-gradient(closest-side, #fff7e0cc, #ffcf6b55 45%, transparent);

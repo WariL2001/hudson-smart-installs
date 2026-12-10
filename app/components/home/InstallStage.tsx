@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { gsap, ScrollTrigger, useGSAP, MOTION_QUERIES } from "../motion/gsap";
 import { INSTALL_STEPS } from "./install-steps";
-import { installSrcSet, INSTALL_SIZES } from "./install-media";
+import { INSTALL_CANVAS, installSrcSet, INSTALL_SIZES } from "./install-media";
 
 const STEPS = INSTALL_STEPS.length;
 /** 1x1 transparent GIF: phones pick this source for step0, so its eager image costs nothing there. */
@@ -16,7 +16,8 @@ const WIDE_STATIC = [
 ].join(", ");
 
 /**
- * The new element(s) of each step, in percent of the frame, for a soft glow pulse while scrubbing:
+ * The new element(s) of each step, in percent of the 16:9 render frame, for a soft glow pulse while
+ * scrubbing (mapped onto the wide canvas by toCanvas):
  * the network panel; the three cameras; the ceiling lights and thermostat; the keypad; the TV.
  */
 const GLOWS: { step: number; x: number; y: number; size: number }[] = [
@@ -33,9 +34,16 @@ const GLOWS: { step: number; x: number; y: number; size: number }[] = [
   { step: 4, x: 36, y: 63, size: 15 },
 ];
 
+/** Render-frame percent -> canvas percent (the frame sits inside the wider canvas). */
+const toCanvas = ({ x, y, size }: { x: number; y: number; size: number }) => {
+  const { width: W, height: H, frame: f } = INSTALL_CANVAS;
+  return { x: ((f.left + (x / 100) * f.width) / W) * 100, y: ((f.top + (y / 100) * f.height) / H) * 100, size: (size * f.width) / W };
+};
+
 /**
  * Stage of the install scene (slots I0-I5 in design/MEDIA.md): six aligned renders of the same
- * cutaway house, stacked. Shown from 901px up; phones get one image per step in the list instead.
+ * cutaway house, stacked. Shown from 901px up, full-bleed behind the pinned scene (the step list sits
+ * on a panel over it); phones get one image per step in the list instead.
  *
  * - No JS: every layer is visible, so the top one (the finished install) shows.
  * - Desktop motion: one scrubbed timeline pinned for 250vh. The bare house shows first; each
@@ -145,34 +153,42 @@ export default function InstallStage() {
       ref={stageRef}
       role="img"
       aria-label="Illustration: cutaway of a two-storey house at night, fitted step by step with network cabling, security cameras, smart lights and thermostat, a door keypad and a wall-mounted TV"
-      className="relative mx-auto aspect-video w-full overflow-hidden rounded-[20px] border border-night-line bg-[#13202f] max-[900px]:hidden min-[901px]:max-w-[calc((100svh-var(--header-h,73px)-40px)*16/9)]"
+      className="install-stage absolute inset-0 overflow-hidden bg-[#0d1b2e] max-[900px]:hidden"
     >
-      {Array.from({ length: STEPS + 1 }, (_, i) => (
-        <picture key={i} data-layer={i} className="absolute inset-0">
-          {i === 0 && <source media="(max-width: 900px)" srcSet={BLANK} />}
-          <source type="image/avif" srcSet={installSrcSet(i, "avif")} sizes={INSTALL_SIZES} />
-          <source type="image/webp" srcSet={installSrcSet(i, "webp")} sizes={INSTALL_SIZES} />
-          <img
-            src={`/media/install/step${i}-1000.webp`}
-            alt=""
-            width={1600}
-            height={900}
-            // step0 is preloaded (InstallScene) and shows first; the others load as the stage nears.
-            loading={i === 0 ? "eager" : "lazy"}
-            decoding="async"
-            className="h-full w-full object-cover"
-          />
-        </picture>
-      ))}
-      {GLOWS.map((g, i) => (
-        <i
-          key={i}
-          aria-hidden="true"
-          data-glow={g.step}
-          className="install-glow"
-          style={{ left: `${g.x}%`, top: `${g.y}%`, width: `${g.size}%` }}
-        />
-      ))}
+      {/* The canvas box, covering the stage like object-fit: cover at 40% / 50%; images and glows share it. */}
+      <div className="install-cover">
+        {Array.from({ length: STEPS + 1 }, (_, i) => (
+          <picture key={i} data-layer={i} className="absolute inset-0">
+            {i === 0 && <source media="(max-width: 900px)" srcSet={BLANK} />}
+            <source type="image/avif" srcSet={installSrcSet(i, "avif")} sizes={INSTALL_SIZES} />
+            <source type="image/webp" srcSet={installSrcSet(i, "webp")} sizes={INSTALL_SIZES} />
+            <img
+              src={`/media/install/step${i}-1600.webp`}
+              alt=""
+              width={INSTALL_CANVAS.width}
+              height={INSTALL_CANVAS.height}
+              // step0 is preloaded (InstallScene) and shows first; the others load as the stage nears.
+              loading={i === 0 ? "eager" : "lazy"}
+              decoding="async"
+              className="h-full w-full"
+            />
+          </picture>
+        ))}
+        {GLOWS.map((g, i) => {
+          const c = toCanvas(g);
+          return (
+            <i
+              key={i}
+              aria-hidden="true"
+              data-glow={g.step}
+              className="install-glow"
+              style={{ left: `${c.x}%`, top: `${c.y}%`, width: `${c.size}%` }}
+            />
+          );
+        })}
+      </div>
+      {/* Darkens the right side a little under the step panel. */}
+      <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_left,rgb(7_14_25/0.55),transparent_55%)]" />
     </div>
   );
 }
