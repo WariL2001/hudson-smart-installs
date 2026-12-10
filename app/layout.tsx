@@ -5,16 +5,24 @@ import type { Metadata } from "next";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import MobileCta from "./components/MobileCta";
-import { Sora, Source_Sans_3 } from "next/font/google";
+import SmoothScroll from "./components/motion/SmoothScroll";
+import { Archivo, Inter } from "next/font/google";
 
-const sora = Sora({
+// Variable fonts. adjustFontFallback sizes the local fallback font to match the
+// metrics of the web font, so text does not shift (CLS) when the font swaps in.
+const archivo = Archivo({
   subsets: ["latin"],
+  axes: ["wdth"], // width axis for the expanded display cut (font-stretch: 112%)
   variable: "--font-display",
+  display: "swap",
+  adjustFontFallback: true,
 });
 
-const sourceSans = Source_Sans_3({
+const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+  adjustFontFallback: true,
 });
 
 const SITE_URL =
@@ -113,9 +121,9 @@ const localBusinessJsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en">
       <body
-        className={`${sourceSans.variable} ${sora.variable} relative min-h-screen bg-brand-cream text-ink-900 antialiased`}
+        className={`${inter.variable} ${archivo.variable} relative min-h-screen bg-brand-cream text-ink-900 antialiased`}
       >
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-6OPTD9YS3F"
@@ -139,13 +147,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <a href="#main" className="skip-link">Skip to content</a>
 
-        {/* NUEVO: Navbar como client component */}
         <Navbar />
 
         <main id="main">{children}</main>
 
         <Footer />
         <MobileCta />
+        <SmoothScroll />
       </body>
     </html>
   );

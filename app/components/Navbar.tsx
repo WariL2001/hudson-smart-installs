@@ -96,7 +96,7 @@ export default function Navbar() {
         <div className="ml-auto flex items-center gap-2 md:hidden">
           <Link
             href="/contact"
-            className="rounded-full bg-brand-orange px-3 py-2 text-xs font-semibold text-white shadow-sm"
+            className="rounded-full bg-brand-orange px-3 py-2 text-xs font-semibold text-night-ink shadow-sm"
           >
             Free Quote
           </Link>
@@ -176,7 +176,7 @@ export default function Navbar() {
           <Link
             href="/contact"
             onClick={onDrawerLinkClick("/contact")}
-            className="mt-3 rounded-full bg-brand-orange px-3 py-2 text-center text-sm font-semibold text-white"
+            className="mt-3 rounded-full bg-brand-orange px-3 py-2 text-center text-sm font-semibold text-night-ink"
           >
             Request a Free Quote
           </Link>

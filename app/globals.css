@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
+@import "lenis/dist/lenis.css";
 
 /* ===== Brand tokens (Tailwind v4) ===== */
 @theme {
@@ -11,10 +12,25 @@
   --color-ink-900: #0B1520;
   --color-ink-700: #273646;
   --color-ink-500: #536474;
+
+  /* Night palette for the motion redesign (design/prototype.html). */
+  --color-night-ink:   #0A1622; /* page background; also CTA text on brand orange (6.98:1) */
+  --color-night-band:  #0E1E2D;
+  --color-night-panel: #132A3D;
+  --color-night-line:  #24445E;
+  --color-night-text:  #EEF4F8;
+  --color-night-muted: #A9BCCB;
+  --color-signal:      #5FD4FF; /* cables, camera cones, data */
+  --color-lamp:        #FFCF6B; /* warm window light */
+  --color-alert:       #FF4F6D; /* blind spots; kept away from the brand orange */
 }
 
 /* ===== Base ===== */
-html { scroll-behavior: smooth; }
+html { scroll-padding-top: 5rem; } /* keep anchor targets clear of the sticky header */
+/* Native smooth anchor scrolling only when Lenis is not running and motion is allowed. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.lenis) { scroll-behavior: smooth; }
+}
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -38,7 +54,7 @@ img, svg, video, canvas { display: block; max-width: 100%; height: auto; }
 /* ===== Skip link ===== */
 .skip-link {
   position: absolute; left: 0; top: -40px;
-  background: var(--color-brand-orange); color: white;
+  background: var(--color-brand-orange); color: var(--color-night-ink);
   padding: .5rem .75rem; border-radius: .5rem;
 }
 .skip-link:focus-visible { top: .5rem; left: .5rem; z-index: 50; }
@@ -46,6 +62,7 @@ img, svg, video, canvas { display: block; max-width: 100%; height: auto; }
 /* ===== Font display ===== */
 .font-display {
   font-family: var(--font-display);
+  font-stretch: 112%; /* Archivo's width axis: the expanded display cut from the prototype */
   letter-spacing: -0.02em;
 }
 
@@ -59,7 +76,7 @@ img, svg, video, canvas { display: block; max-width: 100%; height: auto; }
   @apply inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold select-none transition-all duration-200;
 }
 .btn-primary {
-  @apply bg-brand-orange text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 active:shadow-md;
+  @apply bg-brand-orange text-night-ink shadow-md hover:shadow-xl hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 active:shadow-md;
 }
 .btn-ghost {
   @apply border border-white/30 text-white hover:bg-white/10 hover:border-white/50;
