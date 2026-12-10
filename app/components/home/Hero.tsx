@@ -12,7 +12,7 @@ const MEDIA = {
 const trust = [
   { label: "5.0 on Google", icon: "star" },
   { label: "Homes & small businesses", icon: "check" },
-  { label: "Calls returned within 24 hours", icon: "check" },
+  { label: "Owner on every job", icon: "check" },
 ] as const;
 
 /**
