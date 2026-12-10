@@ -116,6 +116,7 @@ export default function Navbar() {
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby="mobile-drawer-title"
         tabIndex={-1}
         className={cn(
           "fixed right-0 top-0 z-50 h-dvh w-80 transform bg-brand-navy text-white shadow-xl transition-transform duration-200 md:hidden",
@@ -123,7 +124,9 @@ export default function Navbar() {
         )}
       >
         <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
-          <span className="text-sm font-semibold uppercase tracking-[0.18em]">Menu</span>
+          <span id="mobile-drawer-title" className="text-sm font-semibold uppercase tracking-[0.18em]">
+            Menu
+          </span>
           <button
             type="button"
             className="inline-flex items-center justify-center rounded-lg p-2 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/40"
