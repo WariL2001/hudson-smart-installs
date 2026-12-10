@@ -3,7 +3,8 @@ import HeroScrubVideo from "./HeroScrubVideo";
 
 const MEDIA = {
   poster: "/media/hero/hero-poster.webp",
-  // Locally generated placeholder (scripts/make-placeholder-hero.mjs) until the real clip is approved.
+  // Neutral dark placeholder generated locally (scripts/make-placeholder-hero.mjs) until the real
+  // Higgsfield clip is approved. Slot H1 in design/MEDIA.md.
   mp4: "/media/hero/hero-placeholder.mp4",
   webm: "/media/hero/hero-placeholder.webm",
 };
@@ -22,6 +23,7 @@ const trust = [
 export default function Hero() {
   return (
     <section
+      id="top"
       aria-labelledby="hero-title"
       className="relative isolate flex min-h-[88svh] items-center overflow-hidden bg-night-ink text-night-text md:min-h-svh"
     >
@@ -61,8 +63,8 @@ export default function Hero() {
             <a href="#quote" className="btn btn-primary min-h-12 px-6 text-base">
               Get a free quote
             </a>
-            <a href="tel:+15513047001" className="btn btn-ghost min-h-12 px-6 text-base">
-              Call (551) 304-7001
+            <a href="#planner" className="btn btn-ghost min-h-12 px-6 text-base">
+              Plan your cameras
             </a>
           </div>
 
