@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // Serve AVIF first, WebP as the fallback (the hero poster is the mobile LCP image).
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",

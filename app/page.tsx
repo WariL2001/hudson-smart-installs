@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
 import ContactForm from "./components/ContactForm";
+import Hero from "./components/home/Hero";
 
 export const metadata: Metadata = {
   title: "Low Voltage Installation in North Jersey | Hudson Smart Installs",
@@ -118,140 +119,10 @@ const gallery = [
   },
 ];
 
-const stats = [
-  {
-    label: "Response",
-    value: "Within 24h",
-    icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <circle cx="12" cy="12" r="10" />
-        <polyline points="12 6 12 12 16 14" />
-      </svg>
-    ),
-  },
-  {
-    label: "Est.",
-    value: "2024",
-    icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-        <line x1="16" y1="2" x2="16" y2="6" />
-        <line x1="8" y1="2" x2="8" y2="6" />
-        <line x1="3" y1="10" x2="21" y2="10" />
-      </svg>
-    ),
-  },
-  {
-    label: "Rating",
-    value: "5.0 Google",
-    icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-        <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26" />
-      </svg>
-    ),
-  },
-];
-
 export default function Page() {
   return (
     <div className="bg-brand-cream text-ink-900">
-      {/* ── HERO ── */}
-      <section className="hero-surface">
-        <div className="hero-grid" aria-hidden />
-        <div className="hero-orb a" aria-hidden />
-        <div className="hero-orb b" aria-hidden />
-
-        <div className="relative mx-auto max-w-6xl px-4 py-16 md:py-24">
-          <div className="grid gap-12 md:grid-cols-[1.1fr_0.9fr] md:items-start">
-            <div className="space-y-6">
-              <span className="tag-pill">Low-voltage installations</span>
-              <h1 className="font-display text-4xl font-semibold leading-tight text-white md:text-6xl">
-                Low-Voltage Tech Installations Done Right in North Jersey
-              </h1>
-              <p className="text-lg text-white/80">
-                Professional installation of security cameras, structured cabling, smart home devices,
-                access control, and TV mounting for homeowners and small businesses.
-              </p>
-
-              <div className="flex flex-wrap gap-3">
-                <Link href="/contact" className="btn btn-primary">
-                  Request a Free Quote
-                </Link>
-                <a href="tel:+15513047001" className="btn btn-ghost">
-                  Call Now: (551) 304-7001
-                </a>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                {stats.map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-2xl bg-white/10 backdrop-blur-sm px-4 py-3 text-sm ring-1 ring-white/15"
-                  >
-                    <div className="flex items-center gap-2 text-brand-orange">
-                      {item.icon}
-                      <p className="text-xs uppercase tracking-[0.18em] text-white/60">{item.label}</p>
-                    </div>
-                    <p className="mt-1 text-lg font-semibold text-white">{item.value}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              <div className="relative h-[320px] overflow-hidden rounded-3xl shadow-2xl ring-1 ring-white/10 md:h-[420px]">
-                <Image
-                  src="/images/hs1.png"
-                  alt="Technician arriving for a low-voltage installation"
-                  fill
-                  priority
-                  className="object-cover"
-                  sizes="(min-width: 1024px) 40vw, 100vw"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-brand-navy/80 via-brand-navy/10 to-transparent" />
-                <div className="absolute bottom-4 left-4 text-white">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">
-                    Recent install
-                  </p>
-                  <p className="font-display text-xl font-semibold">Outdoor security camera setup</p>
-                </div>
-              </div>
-
-              <aside className="card-surface bg-white p-6 shadow-xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-500">
-                  Service focus
-                </p>
-                <h2 className="mt-2 font-display text-2xl font-semibold text-brand-navy">
-                  Low-voltage installs for every space
-                </h2>
-                <p className="mt-2 text-sm text-ink-700">
-                  Whether you are a homeowner or a small business owner, we plan clean routes, test every
-                  connection, and leave the site tidy.
-                </p>
-                <ul className="mt-4 space-y-3 text-sm text-ink-700">
-                  {services.slice(0, 4).map((service) => (
-                    <li key={service.id} className="flex items-start gap-3">
-                      <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-orange" aria-hidden />
-                      <span>{service.title}</span>
-                    </li>
-                  ))}
-                  <li className="flex items-start gap-3">
-                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-orange" aria-hidden />
-                    <span>TV mounting and cable management</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-orange" aria-hidden />
-                    <span>Low-voltage electrical fixes and tidy-ups</span>
-                  </li>
-                </ul>
-                <Link href="/services" className="mt-6 inline-flex btn btn-outline-dark">
-                  Explore all services
-                </Link>
-              </aside>
-            </div>
-          </div>
-        </div>
-      </section>
+      <Hero />
 
       {/* ── SERVICES ── */}
       <section className="mx-auto max-w-6xl px-4 py-16">
@@ -484,7 +355,7 @@ export default function Page() {
       </section>
 
       {/* ── CONTACT FORM ── */}
-      <section className="bg-brand-mist/70">
+      <section id="quote" className="bg-brand-mist/70">
         <div className="mx-auto max-w-6xl px-4 py-16">
           <div className="grid gap-10 md:grid-cols-[1fr_1.1fr] md:items-start">
             <div className="space-y-4">
