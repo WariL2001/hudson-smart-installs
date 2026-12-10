@@ -106,6 +106,16 @@ body {
   [data-animated] .install-step:not([data-state="active"]) p { display: none; }
 }
 
+/* Lights-on reveal: the lit layer shows through a soft spotlight (LightsOnStage moves it). */
+@property --lx { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+@property --ly { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+.lights-stage { --lr: clamp(110px, 22vw, 260px); }
+.lights-lit {
+  -webkit-mask-image: radial-gradient(circle var(--lr) at var(--lx) var(--ly), #000 55%, transparent 100%);
+  mask-image: radial-gradient(circle var(--lr) at var(--lx) var(--ly), #000 55%, transparent 100%);
+}
+.lights-stage[data-full] .lights-lit { -webkit-mask-image: none; mask-image: none; }
+
 /* ===== Card surface ===== */
 .card-surface {
   @apply bg-white shadow-md rounded-2xl border border-brand-navy/10 transition-all duration-200;
