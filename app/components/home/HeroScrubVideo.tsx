@@ -39,6 +39,7 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
       // stationary scroll position on the wrong frame.
       let progress = 0;
       let scene: gsap.core.Timeline | null = null;
+      let reveal: gsap.core.Tween | null = null;
       // Set once the visitor starts in-page navigation (or arrives on a #fragment). A pin
       // inserted after that would push the destination down after Lenis measured it.
       let navigated = window.location.hash.length > 1;
@@ -88,12 +89,15 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
         scene.to({}, { duration: 1 }, 0); // timeline spans the full scroll range
 
         gsap.ticker.add(seek);
-        gsap.to(video, { autoAlpha: 1, duration: 0.4 });
+        reveal = gsap.to(video, { autoAlpha: 1, duration: 0.4 });
       };
 
       // Back to the static hero: unpin, restore the copy, show the poster.
       const disableScene = () => {
         gsap.ticker.remove(seek);
+        // Stop a reveal still in flight, or its next tick would fade the failed video back in.
+        reveal?.kill();
+        reveal = null;
         if (scene) {
           scene.scrollTrigger?.kill(true); // true: revert the pin and its spacer
           scene.revert(); // restore the copy's opacity and position
