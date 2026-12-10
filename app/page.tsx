@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Hero from "./components/home/Hero";
 import InstallScene from "./components/home/InstallScene";
 import LightsOn from "./components/home/LightsOn";
+import Businesses from "./components/home/Businesses";
 import Quote from "./components/home/Quote";
 
 export const metadata: Metadata = {
@@ -17,6 +18,7 @@ export default function Home() {
       <Hero />
       <LightsOn />
       <InstallScene />
+      <Businesses />
       <Quote />
     </div>
   );
