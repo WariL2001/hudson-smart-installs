@@ -22,6 +22,10 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 ## Google Reviews in Testimonials
 
+Everything tied to the Google Business Profile (rating, review links, the `/testimonials` page, the
+Maps links in the JSON-LD) is behind one switch: `SHOW_GOOGLE_REVIEWS` in `app/lib/site-config.ts`.
+While it is `false`, none of it is shown and `/testimonials` redirects to the homepage.
+
 The testimonials page can show live Google reviews from your Business Profile.
 
 1. Create a Google Maps Platform API key with **Places API** enabled.

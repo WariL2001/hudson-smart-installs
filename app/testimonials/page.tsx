@@ -1,9 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { GOOGLE_PLACE_ID, GOOGLE_REVIEW_URL, SHOW_GOOGLE_REVIEWS } from "../lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Customer Testimonials | Hudson Smart Installs",
+  alternates: { canonical: "/testimonials" },
+  title: "Customer Testimonials",
   description:
     "Read customer reviews for Hudson Smart Installs. Homeowners and small businesses across North Jersey rate our low-voltage installations 5.0 on Google.",
 };
@@ -55,8 +58,7 @@ type TestimonialsData = {
   reviews: ReviewCard[];
 };
 
-const GOOGLE_REVIEW_URL = "https://g.page/r/Ca8MnC9PLM60EAE/review";
-const DEFAULT_GOOGLE_PLACE_ID = "ChIJY_V_ThTzww0RrwycL08szrQ";
+const DEFAULT_GOOGLE_PLACE_ID = GOOGLE_PLACE_ID;
 
 const fallbackReviews: ReviewCard[] = [
   {
@@ -194,6 +196,9 @@ async function getGoogleTestimonials(): Promise<TestimonialsData> {
 }
 
 export default async function TestimonialsPage() {
+  // The whole page is the Google Business Profile's rating and reviews: while SHOW_GOOGLE_REVIEWS is
+  // off (app/lib/site-config.ts) it is not shown; a temporary redirect sends visitors home.
+  if (!SHOW_GOOGLE_REVIEWS) redirect("/");
   const testimonialsData = await getGoogleTestimonials();
   const trustTitle =
     testimonialsData.source === "google"

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Hudson Smart Installs",
+  alternates: { canonical: "/privacy" },
+  title: "Privacy Policy",
   description: "How Hudson Smart Installs collects, uses, and protects your information.",
 };
 

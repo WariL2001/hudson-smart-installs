@@ -5,16 +5,25 @@ import type { Metadata } from "next";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import MobileCta from "./components/MobileCta";
-import { Sora, Source_Sans_3 } from "next/font/google";
+import SmoothScroll from "./components/motion/SmoothScroll";
+import { Archivo, Inter } from "next/font/google";
+import { GOOGLE_MAPS_URL, SHOW_GOOGLE_REVIEWS } from "./lib/site-config";
 
-const sora = Sora({
+// Variable fonts. adjustFontFallback sizes the local fallback font to match the
+// metrics of the web font, so text does not shift (CLS) when the font swaps in.
+const archivo = Archivo({
   subsets: ["latin"],
+  axes: ["wdth"], // width axis for the expanded display cut (font-stretch: 112%)
   variable: "--font-display",
+  display: "swap",
+  adjustFontFallback: true,
 });
 
-const sourceSans = Source_Sans_3({
+const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+  adjustFontFallback: true,
 });
 
 const SITE_URL =
@@ -46,9 +55,7 @@ export const metadata: Metadata = {
       "Essex County",
       "Bergen County",
     ],
-    alternates: {
-      canonical: "/",
-    },
+    // Each page sets its own self-referencing canonical (alternates.canonical in its metadata).
     openGraph: {
       title: "Hudson Smart Installs",
       description:
@@ -85,18 +92,41 @@ export const metadata: Metadata = {
   
 
 
-  
+// Service-area business: no street address, and never a rating or review count. The Google Maps
+// profile links appear only while SHOW_GOOGLE_REVIEWS is on (app/lib/site-config.ts).
+const localBusinessJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  "@id": `${SITE_URL}/#business`,
+  name: "Hudson Smart Installs",
+  legalName: "Hudson Smart Installs LLC",
+  url: SITE_URL,
+  telephone: "+1-551-304-7001",
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Jersey City",
+    addressRegion: "NJ",
+    addressCountry: "US",
+  },
+  areaServed: ["Hudson County", "Essex County", "Bergen County"].map((name) => ({
+    "@type": "AdministrativeArea",
+    name: `${name}, NJ`,
+  })),
+  ...(SHOW_GOOGLE_REVIEWS ? { hasMap: GOOGLE_MAPS_URL, sameAs: [GOOGLE_MAPS_URL] } : {}),
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="scroll-smooth">
+    // data-js is set by the first script in <body>, before anything paints.
+    <html lang="en" suppressHydrationWarning>
       <body
-        className={`${sourceSans.variable} ${sora.variable} relative min-h-screen bg-brand-cream text-ink-900 antialiased`}
+        className={`${inter.variable} ${archivo.variable} relative min-h-screen bg-brand-cream text-ink-900 antialiased`}
       >
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-6OPTD9YS3F"
-          strategy="beforeInteractive"
+          strategy="afterInteractive"
         />
-        <Script id="google-analytics" strategy="beforeInteractive">
+        <Script id="google-analytics" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
@@ -105,15 +135,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           `}
         </Script>
 
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(localBusinessJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
+
+        {/* Marks JS as available before the header paints (lets the homepage hide its navbar
+            logo until the owl lands, without a flash). */}
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.dataset.js=''" }} />
+
         <a href="#main" className="skip-link">Skip to content</a>
 
-        {/* NUEVO: Navbar como client component */}
         <Navbar />
 
         <main id="main">{children}</main>
 
         <Footer />
         <MobileCta />
+        <SmoothScroll />
       </body>
     </html>
   );

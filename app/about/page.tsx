@@ -3,7 +3,8 @@ import Image from "next/image";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "About Hudson Smart Installs | Low-Voltage Specialists in North Jersey",
+  alternates: { canonical: "/about" },
+  title: { absolute: "About Hudson Smart Installs | Low-Voltage Specialists in North Jersey" },
   description:
     "Learn about Hudson Smart Installs, a North Jersey team focused on low-voltage installation and maintenance for homes and small businesses.",
 };

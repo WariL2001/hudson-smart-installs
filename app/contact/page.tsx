@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import ContactForm from "../components/ContactForm";
 
 export const metadata: Metadata = {
-  title: "Request a Free Quote | Hudson Smart Installs",
+  alternates: { canonical: "/contact" },
+  title: "Request a Free Quote",
   description:
     "Contact Hudson Smart Installs for low-voltage installation in North Jersey. Request a free quote for security cameras, cabling, smart home devices, access control, and TV mounting.",
 };
@@ -63,7 +64,7 @@ export default function ContactPage() {
                 We will confirm timing and pricing
               </h2>
               <div className="mt-4">
-                <ContactForm />
+                <ContactForm tone="light" />
               </div>
             </div>
           </div>

@@ -44,3 +44,6 @@ next-env.d.ts
 .agents/
 .aider-desk/
 skills-lock.json
+
+# Raw media sources (large; only encoded files in public/media are published)
+design/media-source/
