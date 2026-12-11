@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 import { gsap, ScrollTrigger, useGSAP, MOTION_QUERIES } from "./gsap";
 import { jumpToElement, registerLenis } from "./scroll";
@@ -30,6 +31,8 @@ function focusTarget(el: HTMLElement) {
  * native anchor scrolling uses through scroll-padding-top (see globals.css).
  */
 export default function SmoothScroll() {
+  const pathname = usePathname();
+
   useEffect(() => {
     const header = document.querySelector(HEADER_SELECTOR);
     if (!header) return;
@@ -44,6 +47,8 @@ export default function SmoothScroll() {
   // Deep links (/#faq, or the navbar's /#planner from another page): the browser jumps to the
   // target before the pinned scenes add their scroll space, which pushes the target down by the
   // pin length. Re-align after each ScrollTrigger refresh during load, until the visitor scrolls.
+  // This component lives in the root layout and is not remounted on a client-side navigation, so the
+  // effect re-runs on every route change (e.g. the navbar's /#services clicked on /about).
   useEffect(() => {
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id || !document.getElementById(id)) return;
@@ -65,7 +70,7 @@ export default function SmoothScroll() {
       cancelAnimationFrame(raf);
       stop();
     };
-  }, []);
+  }, [pathname]);
 
   useGSAP(() => {
     const mm = gsap.matchMedia();
