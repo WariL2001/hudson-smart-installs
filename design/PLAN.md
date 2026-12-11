@@ -265,13 +265,13 @@ Prototype: name, phone, email, town, service checkboxes and details.
 | Install | `motion` (import from `motion/react`) |
 | Install | `lenis` |
 | Install (dev) | `sharp` (image optimize script: AVIF/WebP, desktop and mobile sizes) |
-| Install (dev) | `ffmpeg-static` (video encode script). `ffmpeg` is not on PATH on this machine. |
+| Not installed | `ffmpeg-static` was removed (2026-12-10): its install script downloads a binary, and Vercel installs devDependencies too. The media scripts find ffmpeg via `scripts/ffmpeg-path.mjs`: `$FFMPEG_PATH`, then `design/media-source/bin/` (git-ignored), then PATH. |
 | Remove | `lottie-react` (installed but not imported anywhere) |
 | Keep | `leaflet` (used by `ServiceAreaMap.tsx` on `/service-areas`) |
 | Keep | `nodemailer` and `zod` (quote API) |
 | Housekeeping | `eslint-config-next` is pinned to 15.5.4 while `next` is 16.0.7. Bump it to match. |
 
-Add a script `scripts/optimize-media.mjs` (sharp + ffmpeg-static) that turns raw files in
+Add a script `scripts/optimize-media.mjs` (sharp + a local ffmpeg) that turns raw files in
 `media-src/` (git-ignored) into `public/media/**`.
 
 ## Performance and accessibility targets
@@ -352,15 +352,8 @@ Other open items:
   only when an interaction needs it.
 - **Subpages** still use the old light theme under the new night navbar and footer (build order item 12).
 
-From the final Codex adversarial review (2026-12-10, branch vs `main`; highs fixed: per-page
-canonicals, and a native POST fallback for the quote form):
-- **Quote field limits:** the API caps phone 40, town 80 and details 5,000 characters, but the form
-  doesn't enforce them and shows a generic error on any 400. Share the limits (`maxLength`) and
-  return field-specific errors.
-- **Planner hand-off repeats:** sending a revised camera plan prepends it to the earlier one, so the
-  email can carry two conflicting plans. Keep the generated plan separate and replace it.
-- **Install scene keyboard access:** inactive steps are `display: none` on desktop, so their service
-  links can't be reached by Tab. Keep them focusable, or add step controls.
-- **`ffmpeg-static` in dependencies:** its install script downloads a binary; a failed download could
-  break a clean Vercel install. Move the encoders' tooling to devDependencies or a separate package.
+From the final Codex adversarial review (2026-12-10, branch vs `main`). Fixed: per-page canonicals,
+a native POST fallback for the quote form, shared field limits with field-specific errors
+(`app/lib/quote-limits.ts`), a revised camera plan replacing the old one in the details, keyboard
+access to the install scene's step links, and `ffmpeg-static` removed from the install. Still open:
 - **Open Graph `url`** is still "/" on every page (inherited from the layout).

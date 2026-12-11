@@ -10,7 +10,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import ffmpeg from "ffmpeg-static";
+import ffmpeg from "./ffmpeg-path.mjs";
 import sharp from "sharp";
 
 const INK = [10, 22, 34];

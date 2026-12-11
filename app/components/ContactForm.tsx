@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { getQuotePrefill, subscribeQuotePrefill } from "./home/quote-prefill";
+import { QUOTE_LIMITS, tooLongMessage, type QuoteField } from "../lib/quote-limits";
 
 export const SERVICES = ["Cameras", "Cabling & Wi-Fi", "Smart home", "Access control", "TV mounting"] as const;
 
@@ -32,19 +33,30 @@ const STYLES: Record<Tone, { field: string; label: string; chip: string; ok: str
  */
 export default function ContactForm({ tone = "light" }: { tone?: Tone }) {
   const [status, setStatus] = useState<"" | "sending" | "ok" | "error">("");
+  const [errors, setErrors] = useState<Partial<Record<QuoteField, string>>>({});
   const formRef = useRef<HTMLFormElement>(null);
+  // The plan text last inserted by the camera planner, so a revised plan replaces it.
+  const lastPlan = useRef<string | null>(null);
   const uid = useId();
   const s = STYLES[tone];
   const id = (name: string) => `${uid}-${name}`;
 
-  // Camera planner hand-off: prepend the plan to the details and tick "Cameras".
+  // Camera planner hand-off: put the plan at the top of the details and tick "Cameras". A revised
+  // plan replaces the previous one (if the visitor left it in place) instead of stacking up.
   useEffect(() => {
     const apply = () => {
       const prefill = getQuotePrefill();
       const form = formRef.current;
       if (!prefill || !form) return;
       const details = form.elements.namedItem("details") as HTMLTextAreaElement | null;
-      if (details) details.value = prefill.details + (details.value ? `\n\n${details.value}` : "");
+      if (details) {
+        const previous = lastPlan.current;
+        details.value =
+          previous && details.value.includes(previous)
+            ? details.value.replace(previous, prefill.details)
+            : prefill.details + (details.value ? `\n\n${details.value}` : "");
+        lastPlan.current = prefill.details;
+      }
       for (const service of prefill.services) {
         const box = form.querySelector<HTMLInputElement>(`input[name="services"][value="${CSS.escape(service)}"]`);
         if (box) box.checked = true;
@@ -55,10 +67,25 @@ export default function ContactForm({ tone = "light" }: { tone?: Tone }) {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setStatus("sending");
-
     const form = e.currentTarget;
     const formData = new FormData(form);
+
+    // maxLength stops typing past a limit, but not a planner hand-off or a paste into a long text:
+    // check every limit here, with a message that says which field and by how much.
+    const tooLong: Partial<Record<QuoteField, string>> = {};
+    for (const field of Object.keys(QUOTE_LIMITS) as QuoteField[]) {
+      const length = String(formData.get(field) || "").trim().length;
+      if (length > QUOTE_LIMITS[field]) tooLong[field] = tooLongMessage(field, length);
+    }
+    if (Object.keys(tooLong).length) {
+      setErrors(tooLong);
+      setStatus("error");
+      (form.elements.namedItem(Object.keys(tooLong)[0]) as HTMLElement | null)?.focus();
+      return;
+    }
+    setErrors({});
+    setStatus("sending");
+
     const optional = (key: string) => String(formData.get(key) || "").trim() || undefined;
     const body = {
       name: String(formData.get("name") || ""),
@@ -80,7 +107,10 @@ export default function ContactForm({ tone = "light" }: { tone?: Tone }) {
       if (res.ok) {
         setStatus("ok");
         form.reset();
+        lastPlan.current = null;
       } else {
+        const reply = (await res.json().catch(() => null)) as { errors?: Partial<Record<QuoteField, string>> } | null;
+        setErrors(reply?.errors ?? {});
         setStatus("error");
       }
     } catch {
@@ -95,19 +125,19 @@ export default function ContactForm({ tone = "light" }: { tone?: Tone }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={id("name")} className={s.label}>Name</label>
-          <input id={id("name")} name="name" type="text" required autoComplete="name" className={s.field} />
+          <input id={id("name")} name="name" type="text" required maxLength={QUOTE_LIMITS.name} aria-invalid={!!errors.name || undefined} autoComplete="name" className={s.field} />
         </div>
         <div>
           <label htmlFor={id("phone")} className={s.label}>Phone (optional)</label>
-          <input id={id("phone")} name="phone" type="tel" autoComplete="tel" className={s.field} />
+          <input id={id("phone")} name="phone" type="tel" maxLength={QUOTE_LIMITS.phone} aria-invalid={!!errors.phone || undefined} autoComplete="tel" className={s.field} />
         </div>
         <div>
           <label htmlFor={id("email")} className={s.label}>Email</label>
-          <input id={id("email")} name="email" type="email" required autoComplete="email" className={s.field} />
+          <input id={id("email")} name="email" type="email" required maxLength={QUOTE_LIMITS.email} aria-invalid={!!errors.email || undefined} autoComplete="email" className={s.field} />
         </div>
         <div>
           <label htmlFor={id("town")} className={s.label}>Town (optional)</label>
-          <input id={id("town")} name="town" type="text" autoComplete="address-level2" className={s.field} />
+          <input id={id("town")} name="town" type="text" maxLength={QUOTE_LIMITS.town} aria-invalid={!!errors.town || undefined} autoComplete="address-level2" className={s.field} />
         </div>
       </div>
 
@@ -132,6 +162,8 @@ export default function ContactForm({ tone = "light" }: { tone?: Tone }) {
           id={id("details")}
           name="details"
           required
+          maxLength={QUOTE_LIMITS.details}
+          aria-invalid={!!errors.details || undefined}
           rows={5}
           className={`${s.field} min-h-28 resize-y`}
           placeholder="Home or business, size of the space, anything you already have"
@@ -149,7 +181,16 @@ export default function ContactForm({ tone = "light" }: { tone?: Tone }) {
         {status === "ok" && <span className={`block ${s.ok}`}>Thanks, your request was sent. You will hear back within 24 hours.</span>}
         {status === "error" && (
           <span className={`block ${s.error}`}>
-            Something went wrong. Please try again, or call (551) 304-7001.
+            {Object.keys(errors).length ? (
+              <>
+                Please fix this and send again:
+                {Object.values(errors).map((message) => (
+                  <span key={message} className="mt-1 block">{message}</span>
+                ))}
+              </>
+            ) : (
+              "Something went wrong. Please try again, or call (551) 304-7001."
+            )}
           </span>
         )}
       </p>

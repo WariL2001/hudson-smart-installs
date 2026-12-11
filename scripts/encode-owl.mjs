@@ -24,7 +24,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import ffmpeg from "ffmpeg-static";
+import ffmpeg from "./ffmpeg-path.mjs";
 import sharp from "sharp";
 
 const ROOT = process.cwd();

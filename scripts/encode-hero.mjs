@@ -17,7 +17,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, statSync } from "node:fs";
 import path from "node:path";
-import ffmpeg from "ffmpeg-static";
+import ffmpeg from "./ffmpeg-path.mjs";
 import sharp from "sharp";
 
 const SRC = path.join(process.cwd(), "design", "media-source", "hero");

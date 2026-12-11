@@ -10,7 +10,7 @@ type NavItem = { href: string; label: string };
 
 /** Homepage sections (prototype nav). Rendered as "#id" on the homepage, "/#id" elsewhere. */
 const SECTIONS: NavItem[] = [
-  { href: "#install", label: "Services" },
+  { href: "#services", label: "Services" },
   { href: "#business", label: "Businesses" },
   { href: "#planner", label: "Camera planner" },
   { href: "#about", label: "About" },

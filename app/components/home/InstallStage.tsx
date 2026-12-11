@@ -115,7 +115,19 @@ export default function InstallStage() {
       // The hero above may add its own pin later (after its video loads); keep order right.
       ScrollTrigger.sort();
 
+      // Keyboard: tabbing onto a step's link scrolls the pinned scene to that step, so the house
+      // and the highlighted step match the focused link (CSS keeps a focused step open meanwhile).
+      const onFocusIn = (e: FocusEvent) => {
+        const index = steps.findIndex((li) => li.contains(e.target as Node));
+        const st = tl.scrollTrigger;
+        if (index < 0 || !st || index === current) return;
+        const y = st.start + ((st.end - st.start) * (index + 0.5)) / STEPS;
+        window.scrollTo({ top: Math.round(y), behavior: "instant" });
+      };
+      pin.addEventListener("focusin", onFocusIn);
+
       return () => {
+        pin.removeEventListener("focusin", onFocusIn);
         delete pin.dataset.animated;
         track?.classList.add("hidden");
         clearSteps();
