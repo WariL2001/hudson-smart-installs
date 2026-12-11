@@ -149,7 +149,8 @@ export function planSummary(cams: Camera[]) {
   const missing = zones.filter((z) => !z.ok).map((z) => z.n);
   const lines = [
     `Camera plan: ${cams.length} ${cams.length === 1 ? "camera" : "cameras"}, about ${pct}% of the yard covered.`,
-    `Lenses: ${cams.map((c, i) => `${i + 1} ${LENS[c.l].name}`).join(", ") || "none"}.`,
+    // One entry per camera, by number: "Camera 1: long range, Camera 2: standard".
+    cams.length ? `${cams.map((c, i) => `Camera ${i + 1}: ${LENS[c.l].name}`).join(", ")}.` : "No cameras placed.",
     `Covered: ${covered.join(", ") || "none"}.`,
   ];
   if (missing.length) lines.push(`Still open: ${missing.join(", ")}.`);
