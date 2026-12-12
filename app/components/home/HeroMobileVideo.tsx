@@ -156,9 +156,12 @@ export default function HeroMobileVideo({ mp4, webm, query, controlsSelector }: 
 
   return (
     <>
+      {/* 1px short of the poster at the bottom (hidden under the hero's solid bottom fade): LCP keeps
+          any strictly larger later paint, and at a sub-pixel hero height the video's first frame
+          measured a few px² larger than the poster and replaced it as the LCP element. */}
       <video
         ref={videoRef}
-        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${state === "off" ? "opacity-0" : "opacity-100"}`}
+        className={`absolute inset-x-0 top-0 bottom-px h-[calc(100%-1px)] w-full object-cover transition-opacity duration-700 ${state === "off" ? "opacity-0" : "opacity-100"}`}
         muted
         playsInline
         preload="none"

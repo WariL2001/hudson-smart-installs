@@ -75,8 +75,8 @@ If JS is off or `prefers-reduced-motion` is set, the page reads complete.
   Fully reversible. A custom curve, not MotionPathPlugin: both ends move (hero pin, header layout).
 - **Robustness:** the flyer's and crops' positioning is inline, so a stale stylesheet (seen once with a
   dev server that missed a `globals.css` change) cannot drop them into the page flow.
-- **Mobile and touch:** no flight, nothing downloaded; the navbar logo fades in once the hero has
-  scrolled under the header (IntersectionObserver), hidden from first paint with a 4 s fail-safe.
+- **Mobile and touch:** no flight, nothing downloaded, no hero owl; the navbar shows the static logo
+  from the first paint at every scroll position.
 - **Reduced motion:** the static navbar logo.
 
 ## 1. Hero: scroll-scrubbed video

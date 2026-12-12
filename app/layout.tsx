@@ -117,8 +117,7 @@ const localBusinessJsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // data-js is set by the first script in <body>, before anything paints.
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <body
         className={`${inter.variable} ${archivo.variable} relative min-h-screen bg-brand-cream text-ink-900 antialiased`}
       >
@@ -141,10 +140,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: JSON.stringify(localBusinessJsonLd).replace(/</g, "\\u003c"),
           }}
         />
-
-        {/* Marks JS as available before the header paints (lets the homepage hide its navbar
-            logo until the owl lands, without a flash). */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.dataset.js=''" }} />
 
         <a href="#main" className="skip-link">Skip to content</a>
 

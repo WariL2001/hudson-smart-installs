@@ -46,7 +46,8 @@ type Rect = { x: number; y: number; w: number; h: number };
  *   hand back to the untouched logohsi.png <Image>. Fully reversible.
  * - Start and end rects are read on every render, so a refresh, resize or late layout cannot leave
  *   the owl landing off target.
- * Mobile and touch: no flight and nothing downloaded; the navbar logo fades in after the hero.
+ * Mobile and touch: nothing runs and nothing is downloaded; the navbar shows the static logo from
+ * the first paint and the hero owl stays hidden (.hero-owl in globals.css).
  * Reduced motion: nothing runs; the navbar shows the static logo.
  *
  * Positioning that the effect depends on is set inline here, not only in globals.css, so a stale or
@@ -201,27 +202,6 @@ export default function OwlFlight() {
           restArt?.style.removeProperty("opacity");
           flyer.style.cssText = FLYER_STYLE;
           delete canvas.dataset.frame;
-          delete root.dataset.owl;
-        };
-      });
-
-      mm.add(MOTION_QUERIES.mobile, () => {
-        root.dataset.owl = "mobile";
-        // Logo in once the hero has scrolled up under the header. An observer, not a ScrollTrigger:
-        // it is a plain toggle and cannot go stale when the layout above it settles late.
-        const header = document.querySelector<HTMLElement>("body > header");
-        const show = (on: boolean) =>
-          gsap.to(nav, { opacity: on ? 1 : 0, duration: on ? 0.45 : 0.25, overwrite: true });
-        gsap.set(nav, { opacity: 0 });
-        const io = new IntersectionObserver(
-          ([entry]) => show(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-          { rootMargin: `-${header?.offsetHeight ?? 0}px 0px 0px 0px` },
-        );
-        io.observe(hero);
-        return () => {
-          io.disconnect();
-          gsap.killTweensOf(nav);
-          nav.style.removeProperty("opacity");
           delete root.dataset.owl;
         };
       });

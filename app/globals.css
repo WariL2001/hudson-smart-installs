@@ -65,17 +65,10 @@ body {
   background: radial-gradient(closest-side, rgb(255 241 224 / 0.34), rgb(255 226 190 / 0.16) 52%, transparent);
 }
 .owl-flyer { position: fixed; left: 0; top: 0; z-index: 1101; visibility: hidden; pointer-events: none; will-change: transform, opacity; }
-/* Phones and touch, homepage: the navbar logo fades in after the hero (OwlFlight sets data-owl).
-   Hidden from the first paint so it does not flash; if the script never runs it returns after 4 s.
-   Desktop shows the static logo at the top, so nothing is hidden there. */
-@media ((max-width: 900px) or (hover: none) or (pointer: coarse)) and (prefers-reduced-motion: no-preference) {
-  html[data-js]:not([data-owl]) body:has([data-hero-owl]) [data-nav-logo] {
-    opacity: 0;
-    animation: nav-logo-failsafe 0.4s 4s forwards;
-  }
-}
-@keyframes nav-logo-failsafe { to { opacity: 1; } }
-/* Never hide the logo link from someone tabbing to it. */
+/* Phones, tablets and touch: no flight. The navbar shows the static logo from the first paint,
+   at every scroll position (nothing hides it), and the hero owl above stays display: none, so its
+   lazy image is never fetched. */
+/* Never hide the logo link from someone tabbing to it (the desktop flight fades it). */
 [data-nav-logo]:focus-visible { opacity: 1 !important; }
 [data-nav-logo]:focus-visible [data-logo-full] { opacity: 1 !important; }
 
