@@ -34,12 +34,17 @@ function constrainedNetwork() {
  *   Mode) or the file fails, the poster stays and no button is shown.
  * - A pause/play/replay button (WCAG 2.2.2) is portaled into a slot in the copy layer, so it sits above
  *   the scrim and stays clickable.
- * - If `query` stops matching (rotation, reduced motion switched on), the clip pauses and hides.
+ * - If `query` stops matching (rotation, reduced motion switched on), the clip pauses and hides but keeps
+ *   its source; when it matches again the clip resumes (unless the visitor paused it). That pause
+ *   cancels a pending play() attempt; it is not treated as a failure.
  */
 export default function HeroMobileVideo({ mp4, webm, query, controlsSelector }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<State>("off");
   const [slot, setSlot] = useState<Element | null>(null);
+
+  // Set by the button: a visitor's own pause or play choice wins over automatic resume on rotation.
+  const userPaused = useRef(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -47,60 +52,87 @@ export default function HeroMobileVideo({ mp4, webm, query, controlsSelector }: 
     setSlot(video.closest("section")?.querySelector(controlsSelector) ?? null);
 
     const mq = window.matchMedia(query);
-    let started = false;
+    // The one gate on assigning a source: true only after the window `load` event.
+    let loaded = document.readyState === "complete";
+    let started = false; // a source is attached (reset whenever it is cleared)
+    let attempt = 0; // bumped by every play() call and every intentional pause
     let cancelled = false;
     let idle = 0;
 
-    const onPlaying = () => setState("playing");
-    const onPause = () => setState((s) => (s === "off" || video.ended ? s : "paused"));
-    const onEnded = () => setState("ended");
-    const onError = () => {
+    const clearSource = () => {
+      attempt++;
+      started = false; // a later rotation or load may try again
       setState("off");
       video.removeAttribute("src");
       video.load();
     };
+
+    // Starts or resumes playback. Only the latest attempt may act on the outcome: a pause() during a
+    // pending play() rejects it with AbortError, and that is a cancellation, not a failure.
+    const play = () => {
+      const id = ++attempt;
+      video.play().catch((err: unknown) => {
+        if (id !== attempt || cancelled || (err instanceof DOMException && err.name === "AbortError")) return;
+        clearSource(); // autoplay refused (e.g. iOS Low Power Mode): keep the poster
+      });
+    };
+
+    const onPlaying = () => setState("playing");
+    const onPause = () => setState((s) => (s === "off" || video.ended ? s : "paused"));
+    const onEnded = () => setState("ended");
     video.addEventListener("playing", onPlaying);
     video.addEventListener("pause", onPause);
     video.addEventListener("ended", onEnded);
-    video.addEventListener("error", onError);
+    video.addEventListener("error", clearSource);
 
     const start = () => {
-      if (cancelled || started || !mq.matches || constrainedNetwork()) return;
+      idle = 0;
+      if (cancelled || !loaded || started || !mq.matches || constrainedNetwork()) return;
       started = true;
       video.muted = true; // set as a property too: some browsers ignore the attribute for autoplay
       video.preload = "auto";
       video.src = video.canPlayType('video/webm; codecs="vp9"') ? webm : mp4;
-      video.play().catch(onError);
+      play();
     };
 
     const schedule = () => {
+      if (!loaded || idle) return;
       const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 200));
       idle = ric(start, { timeout: 2000 });
     };
 
-    const onQueryChange = () => {
-      if (mq.matches) {
-        if (!started) schedule();
-        else if (video.currentSrc) setState(video.ended ? "ended" : "paused"); // shown again, paused
-      } else if (started) {
-        video.pause();
-        setState("off");
-      }
+    const onLoad = () => {
+      loaded = true;
+      schedule();
     };
 
-    if (document.readyState === "complete") schedule();
-    else window.addEventListener("load", schedule, { once: true });
+    const onQueryChange = () => {
+      if (!mq.matches) {
+        if (!started) return;
+        attempt++; // supersede a pending play(); its AbortError is ignored
+        video.pause(); // keep the source, so returning to portrait resumes it
+        setState("off");
+        return;
+      }
+      if (!started) schedule(); // no-op before load: onLoad schedules then
+      else if (video.ended) setState("ended");
+      else if (userPaused.current) setState("paused");
+      else play();
+    };
+
+    if (loaded) schedule();
+    else window.addEventListener("load", onLoad, { once: true });
     mq.addEventListener("change", onQueryChange);
 
     return () => {
       cancelled = true;
-      window.removeEventListener("load", schedule);
+      window.removeEventListener("load", onLoad);
       mq.removeEventListener("change", onQueryChange);
       if (idle) (window.cancelIdleCallback ?? window.clearTimeout)(idle);
       video.removeEventListener("playing", onPlaying);
       video.removeEventListener("pause", onPause);
       video.removeEventListener("ended", onEnded);
-      video.removeEventListener("error", onError);
+      video.removeEventListener("error", clearSource);
       video.pause();
       video.removeAttribute("src");
       video.load(); // abort any in-flight download
@@ -110,8 +142,11 @@ export default function HeroMobileVideo({ mp4, webm, query, controlsSelector }: 
   const toggle = () => {
     const video = videoRef.current;
     if (!video) return;
-    if (state === "playing") video.pause();
-    else {
+    if (state === "playing") {
+      userPaused.current = true;
+      video.pause();
+    } else {
+      userPaused.current = false;
       if (state === "ended") video.currentTime = 0;
       video.play().catch(() => setState("paused"));
     }
