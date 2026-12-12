@@ -5,7 +5,8 @@
 // - Landscape viewports: every frame of both desktop encodes, public/media/hero/hero-1080.mp4 and
 //   hero-720.mp4 (frame 0 is the poster). Each viewport is checked against both: the size served is
 //   picked by viewport width, but sharpening differs slightly between them.
-// - Portrait phones/tablets: public/media/hero/hero-poster-mobile.webp (they never get video).
+// - Portrait phones/tablets: public/media/hero/hero-poster-mobile.webp and every frame of the vertical
+//   clip hero-mobile.mp4 (it plays once over the poster; the copy never fades on mobile).
 // The scrim stops are read from the .hero-scrim rules in app/globals.css. Text line rects were measured in
 // Chrome; re-measure if the hero layout changes. The check is strict: the brightest background
 // pixel anywhere inside a text box must still give 4.5:1.
@@ -72,7 +73,13 @@ const frames = ["hero-1080.mp4", "hero-720.mp4"].flatMap((file) => {
   return all.slice(0, Math.floor(OPAQUE_UNTIL * (all.length - 1)) + 1);
 });
 const mob = await sharp("public/media/hero/hero-poster-mobile.webp").removeAlpha().raw().toBuffer({ resolveWithObject: true });
-const mobile = { data: mob.data, w: mob.info.width, h: mob.info.height };
+const MW = 360, MH = 640;
+const rawMobile = execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", "public/media/hero/hero-mobile.mp4", "-vf", `scale=${MW}:${MH}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1 << 30 });
+// Portrait images: the poster first, then every frame of the vertical clip.
+const portraitImages = [
+  { data: mob.data, w: mob.info.width, h: mob.info.height },
+  ...Array.from({ length: rawMobile.length / (MW * MH * 3) }, (_, i) => ({ data: rawMobile.subarray(i * MW * MH * 3, (i + 1) * MW * MH * 3), w: MW, h: MH })),
+];
 
 // Worst (lowest) contrast of `color` inside a line rect over one image drawn with object-fit: cover.
 function worst(img, iw, ih, W, H, portrait, [x0, x1, y0, y1], color) {
@@ -97,12 +104,12 @@ for (const [name, [W, H, portrait, boxes]] of Object.entries(VIEWPORTS)) {
   for (const [part, box] of Object.entries(boxes)) {
     let min = Infinity, at = 0;
     for (const rect of box) {
-      if (portrait) min = Math.min(min, worst(mobile.data, mobile.w, mobile.h, W, H, true, rect, COLORS[part]));
+      if (portrait) portraitImages.forEach((img, n) => { const r = worst(img.data, img.w, img.h, W, H, true, rect, COLORS[part]); if (r < min) { min = r; at = n; } });
       else frames.forEach((f, n) => { const r = worst(f, SW, SH, W, H, false, rect, COLORS[part]); if (r < min) { min = r; at = n; } });
     }
     if (min < 4.5) fail = true;
-    line.push(`${part} ${min.toFixed(2)}${portrait ? "" : `@f${at}`}${min < 4.5 ? " FAIL" : ""}`);
+    line.push(`${part} ${min.toFixed(2)}${portrait ? (at ? `@f${at - 1}` : "@poster") : `@f${at}`}${min < 4.5 ? " FAIL" : ""}`);
   }
-  console.log(`${name.padEnd(9)} ${portrait ? "poster" : `${frames.length} frames`}: ${line.join("  ")}`);
+  console.log(`${name.padEnd(9)} ${portrait ? `poster + ${portraitImages.length - 1} frames` : `${frames.length} frames`}: ${line.join("  ")}`);
 }
 process.exitCode = fail ? 1 : 0;

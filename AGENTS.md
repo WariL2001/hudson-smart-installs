@@ -22,6 +22,10 @@ A premium, cinematic motion website:
 - Lenis for smooth scrolling.
 - Always respect `prefers-reduced-motion` (static fallback, no scrubbing, no smooth scroll).
 - Ship lighter versions on mobile (smaller media, fewer/simpler effects).
+- Mobile and touch get zero video bytes, posters only. One exception: the hero's vertical clip
+  (`HeroMobileVideo.tsx`, about 1.5-2 MB) for phones and tablets in portrait. It loads only after the
+  window `load` event, never with Save-Data, reduced motion or a 2g/3g connection; it plays once,
+  muted and inline, with a pause/play button, and the poster stays the LCP element.
 
 ## SEO
 - Metadata, headings and body text stay as real server-rendered HTML.
