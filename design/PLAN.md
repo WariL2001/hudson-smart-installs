@@ -99,12 +99,15 @@ Prototype: a full-bleed night street with an SVG house, sweeping camera cones an
     text, no brand marks.
   - Atmosphere only, never presented as a customer job.
 - **Encoding:**
-  - Desktop: 1280 px wide, 24 fps, H.264 MP4 plus VP9 WebM, keyframe every 8 frames (smooth seeking
-    at about 4 MB instead of an all-intra file). Built by `scripts/encode-hero.mjs`.
-  - Mobile, touch and reduced motion: no video at all, poster only.
+  - Desktop: 1920x1080 (viewports 1440px+) and 1280x720, 24 fps, H.264 MP4 plus VP9 WebM, keyframe
+    every 8 frames (smooth seeking). Built by `scripts/encode-hero.mjs`.
+  - Phones and tablets in portrait: a vertical 720x1280 cut (crop follows the camera in the opening),
+    about 1.6 MB, autoplayed once after page load, muted and inline, holding on the last frame, with a
+    pause/play button. Not loaded with Save-Data, reduced motion or 2g/3g (`HeroMobileVideo.tsx`).
+  - Landscape touch devices and reduced motion: no video at all, poster only.
   - Posters: landscape first frame and portrait house still, served as AVIF/WebP by next/image.
   - Text contrast: `scripts/check-hero-contrast.mjs` checks every line at 4.5:1 over every frame
-    under opaque copy, plus the portrait poster.
+    under opaque copy, plus the portrait poster and every frame of the vertical clip.
   - Files: `public/media/hero/`.
 
 ## 2. Lights-on reveal (cursor): new, not in the prototype
@@ -246,7 +249,7 @@ Prototype: name, phone, email, town, service checkboxes and details.
 
 | # | Section | Asset | Kind | Variants |
 |---|---|---|---|---|
-| H1 | Hero | Night pull-back: camera close-up -> house -> block -> Manhattan aerial (done, see `design/MEDIA.md`) | **Video** 13.9 s | Desktop 1280x720 MP4 + WebM, keyframe every 8 frames; touch and reduced motion get the poster only (landscape first frame, portrait house still) |
+| H1 | Hero | Night pull-back: camera close-up -> house -> block -> Manhattan aerial (done, see `design/MEDIA.md`) | **Video** 13.9 s | Desktop 1920x1080 / 1280x720 MP4 + WebM, keyframe every 8 frames; portrait phones/tablets play a vertical 720x1280 cut once after load; landscape touch and reduced motion get the poster only |
 | H2 | Lights-on | Lit house still | Image | 2400w + 1200w, AVIF + WebP |
 | H3 | Lights-on | The same frame, dark (edit of H2) | Image edit | 2400w + 1200w, AVIF + WebP |
 | H4 (optional) | Install / OG | Night-sky backdrop, or a 1200×630 OG image | Image | — |
@@ -289,7 +292,7 @@ Every section commit is checked against these targets on a production build (pre
 
 - **Hero LCP:** the LCP element becomes the hero poster. Serve it with `next/image` and `priority`
   as AVIF/WebP, sized correctly for each breakpoint. It is not a PNG, not a CSS background, and not
-  a video frame. On mobile no video is requested at all.
+  a video frame. On mobile the vertical clip is requested only after the window `load` event.
 - **Accessibility:** fix the two baseline failures: CTA contrast (next item) and the missing
   accessible name on the mobile menu drawer.
 - **CTA contrast:** every text/background pair on a CTA must reach **4.5:1** (WCAG AA for normal

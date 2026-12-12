@@ -1,5 +1,6 @@
 import { getImageProps } from "next/image";
 import { preload } from "react-dom";
+import HeroMobileVideo from "./HeroMobileVideo";
 import HeroScrubVideo from "./HeroScrubVideo";
 import OwlFlight from "./OwlFlight";
 import { SHOW_GOOGLE_REVIEWS } from "../../lib/site-config";
@@ -12,6 +13,8 @@ const MEDIA = {
   // Desktop only. 1920x1080 for viewports 1440px and wider, 1280x720 below that.
   video1080: { mp4: "/media/hero/hero-1080.mp4", webm: "/media/hero/hero-1080.webm" },
   video720: { mp4: "/media/hero/hero-720.mp4", webm: "/media/hero/hero-720.webm" },
+  // Phones and tablets in portrait: vertical 720x1280 cut, plays once after load (HeroMobileVideo).
+  videoMobile: { mp4: "/media/hero/hero-mobile.mp4", webm: "/media/hero/hero-mobile.webm" },
 };
 const LARGE_DESKTOP = "(min-width: 1440px)";
 
@@ -59,6 +62,11 @@ export default function Hero() {
           large={MEDIA.video1080}
           small={MEDIA.video720}
           largeQuery={LARGE_DESKTOP}
+        />
+        <HeroMobileVideo
+          {...MEDIA.videoMobile}
+          query={`${PORTRAIT} and (prefers-reduced-motion: no-preference)`}
+          controlsSelector="[data-hero-video-controls]"
         />
         <OwlFlight />
         {/* Scrims keep every line of hero text at 4.5:1 or better on the brightest frame (checked per
@@ -122,6 +130,10 @@ export default function Hero() {
           </ul>
         </div>
       </div>
+
+      {/* Pause/play for the mobile hero video (rendered by HeroMobileVideo only while it plays).
+          Out of the flow, so showing it never shifts layout. */}
+      <div data-hero-video-controls="" className="absolute right-4 bottom-4 z-10" />
     </section>
   );
 }
