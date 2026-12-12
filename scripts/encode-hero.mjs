@@ -17,8 +17,8 @@
 //   - No added grain: temporal grain doubled-to-tripled the size at the same CRF.
 //
 // Output (public/media/hero/), all 24 fps, no audio, keyframe every 8 frames (smooth seeking):
-//   hero-1080.mp4 / .webm   1920x1080, desktop viewports 1440px and wider
-//   hero-720.mp4 / .webm    1280x720, desktop viewports 901-1439px
+//   hero-1080.mp4 / .webm   1920x1080, desktop viewports 1440px and wider, or any desktop at 2x density
+//   hero-720.mp4 / .webm    1280x720, other desktop viewports (901-1439px at under 2x density)
 //   hero-poster.webp        desktop poster = first frame of the 1080p video (1920x1080)
 //   hero-poster-mobile.webp mobile poster = the house still, cropped to portrait (900x1500)
 //

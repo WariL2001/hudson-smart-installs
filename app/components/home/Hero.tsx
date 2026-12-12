@@ -9,11 +9,13 @@ import { SHOW_GOOGLE_REVIEWS } from "../../lib/site-config";
 const MEDIA = {
   poster: "/media/hero/hero-poster.webp", // first video frame, 1920x1080
   posterMobile: "/media/hero/hero-poster-mobile.webp", // house still, portrait 900x1500
-  // Desktop only. 1920x1080 for viewports 1440px and wider, 1280x720 below that.
+  // Desktop only. 1920x1080 for viewports 1440px and wider or high-density screens (2x and up, e.g. a
+  // 1280px-wide Retina laptop), 1280x720 otherwise.
   video1080: { mp4: "/media/hero/hero-1080.mp4", webm: "/media/hero/hero-1080.webm" },
   video720: { mp4: "/media/hero/hero-720.mp4", webm: "/media/hero/hero-720.webm" },
 };
-const LARGE_DESKTOP = "(min-width: 1440px)";
+// A comma is "or". -webkit-min-device-pixel-ratio covers Safari before 16 (no min-resolution).
+const LARGE_DESKTOP = "(min-width: 1440px), (min-resolution: 2dppx), (-webkit-min-device-pixel-ratio: 2)";
 
 // Portrait phones and tablets get the portrait crop; everything else gets the first video frame,
 // so the swap to the scroll video on desktop is seamless.
