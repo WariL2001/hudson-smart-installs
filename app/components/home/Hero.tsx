@@ -7,11 +7,13 @@ import { SHOW_GOOGLE_REVIEWS } from "../../lib/site-config";
 // Slot H1 in design/MEDIA.md: Higgsfield night pull-back (camera close-up -> house -> block ->
 // aerial with Manhattan). Encoded by scripts/encode-hero.mjs. AI atmosphere, not a customer's home.
 const MEDIA = {
-  poster: "/media/hero/hero-poster.webp", // first video frame, 1280x720
+  poster: "/media/hero/hero-poster.webp", // first video frame, 1920x1080
   posterMobile: "/media/hero/hero-poster-mobile.webp", // house still, portrait 900x1500
-  mp4: "/media/hero/hero.mp4",
-  webm: "/media/hero/hero.webm",
+  // Desktop only. 1920x1080 for viewports 1440px and wider, 1280x720 below that.
+  video1080: { mp4: "/media/hero/hero-1080.mp4", webm: "/media/hero/hero-1080.webm" },
+  video720: { mp4: "/media/hero/hero-720.mp4", webm: "/media/hero/hero-720.webm" },
 };
+const LARGE_DESKTOP = "(min-width: 1440px)";
 
 // Portrait phones and tablets get the portrait crop; everything else gets the first video frame,
 // so the swap to the scroll video on desktop is seamless.
@@ -36,7 +38,7 @@ export default function Hero() {
   const {
     props: { srcSet: portraitSrcSet },
   } = getImageProps({ ...common, src: MEDIA.posterMobile, width: 900, height: 1500 });
-  const { props: landscape } = getImageProps({ ...common, src: MEDIA.poster, width: 1280, height: 720 });
+  const { props: landscape } = getImageProps({ ...common, src: MEDIA.poster, width: 1920, height: 1080 });
   preload(MEDIA.posterMobile, { as: "image", imageSrcSet: portraitSrcSet, imageSizes: "100vw", media: PORTRAIT, fetchPriority: "high" });
   preload(MEDIA.poster, { as: "image", imageSrcSet: landscape.srcSet, imageSizes: "100vw", media: `not all and ${PORTRAIT}`, fetchPriority: "high" });
 
@@ -52,7 +54,12 @@ export default function Hero() {
           {/* eslint-disable-next-line jsx-a11y/alt-text -- props come from getImageProps, with alt="" */}
           <img {...landscape} className="absolute inset-0 h-full w-full object-cover" />
         </picture>
-        <HeroScrubVideo copySelector="[data-hero-copy]" mp4={MEDIA.mp4} webm={MEDIA.webm} />
+        <HeroScrubVideo
+          copySelector="[data-hero-copy]"
+          large={MEDIA.video1080}
+          small={MEDIA.video720}
+          largeQuery={LARGE_DESKTOP}
+        />
         <OwlFlight />
         {/* Scrims keep every line of hero text at 4.5:1 or better on the brightest frame (checked per
             frame by scripts/check-hero-contrast.mjs). Portrait: text spans the width, so a vertical

@@ -9,13 +9,25 @@
 //     covered and are trimmed;
 //   - clip 3's frame 0 duplicates clip 2's last frame and is trimmed.
 //
-// Output (public/media/hero/):
-//   hero.mp4 / hero.webm   1280x720, 24 fps, no audio, keyframe every 8 frames (smooth seeking)
-//   hero-poster.webp       desktop poster = first video frame (1280x720)
-//   hero-poster-mobile.webp  mobile poster = the house still, cropped to portrait (900x1500)
+// Processing, per size (one lossless FFV1 intermediate, then both codecs from it):
+//   - deband on the 8-bit source (the night sky bands in the source clips), then 16-bit 4:4:4 for
+//     every later step, so the final drop to 8-bit 4:2:0 is dithered instead of re-banding;
+//   - 1080p: lanczos upscale from the 720p sources plus light luma-only unsharp;
+//     720p: native size, a lighter unsharp.
+//   - No added grain: temporal grain doubled-to-tripled the size at the same CRF.
+//
+// Output (public/media/hero/), all 24 fps, no audio, keyframe every 8 frames (smooth seeking):
+//   hero-1080.mp4 / .webm   1920x1080, desktop viewports 1440px and wider
+//   hero-720.mp4 / .webm    1280x720, desktop viewports 901-1439px
+//   hero-poster.webp        desktop poster = first frame of the 1080p video (1920x1080)
+//   hero-poster-mobile.webp mobile poster = the house still, cropped to portrait (900x1500)
+//
+// Rates: x264 CRF 21 (CRF 18 measured 17.8 MB at 1080p for an SSIM gain of under 0.001), aq-mode 3
+// for the dark gradients; VP9 CRF 24 with aq-mode 2. Override with CRF_MP4 / CRF_WEBM.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, statSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import ffmpeg from "./ffmpeg-path.mjs";
 import sharp from "sharp";
@@ -31,40 +43,51 @@ const TRIM = [
   { file: "clip2.mp4", from: 28 },
   { file: "clip3.mp4", from: 1 },
 ];
-
-const inputs = TRIM.flatMap((t) => ["-i", path.join(SRC, t.file)]);
-const filter =
-  TRIM.map((t, i) => `[${i}:v]trim=start_frame=${t.from},setpts=PTS-STARTPTS,fps=${FPS},scale=1280:720:flags=lanczos,setsar=1[v${i}]`).join(";") +
-  `;${TRIM.map((_, i) => `[v${i}]`).join("")}concat=n=${TRIM.length}:v=1:a=0,format=yuv420p[v]`;
-
-const common = [
-  "-y", "-hide_banner", "-loglevel", "error",
-  ...inputs,
-  "-filter_complex", filter, "-map", "[v]",
-  "-an", "-r", String(FPS),
-  "-g", String(GOP), "-keyint_min", String(GOP),
+const SIZES = [
+  { name: "1080", w: 1920, h: 1080, unsharp: "5:5:0.5:3:3:0.0" },
+  { name: "720", w: 1280, h: 720, unsharp: "5:5:0.3:3:3:0.0" },
 ];
 
-const mp4 = path.join(OUT, "hero.mp4");
-execFileSync(ffmpeg, [
-  ...common,
-  "-c:v", "libx264", "-preset", "slow", "-crf", process.env.CRF_MP4 ?? "24", "-pix_fmt", "yuv420p",
-  "-sc_threshold", "0", "-movflags", "+faststart",
-  mp4,
-]);
+const run = (args) => execFileSync(ffmpeg, ["-y", "-hide_banner", "-loglevel", "error", ...args], { maxBuffer: 1 << 30 });
+const inputs = TRIM.flatMap((t) => ["-i", path.join(SRC, t.file)]);
+const joined =
+  TRIM.map((t, i) => `[${i}:v]trim=start_frame=${t.from},setpts=PTS-STARTPTS,setsar=1[v${i}]`).join(";") +
+  `;${TRIM.map((_, i) => `[v${i}]`).join("")}concat=n=${TRIM.length}:v=1:a=0,fps=${FPS}` +
+  ",deband=1thr=0.012:2thr=0.012:3thr=0.012:range=16:blur=1,format=yuv444p16le";
 
-const webm = path.join(OUT, "hero.webm");
-execFileSync(ffmpeg, [
-  ...common,
-  "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", process.env.CRF_WEBM ?? "36", "-row-mt", "1", "-deadline", "good", "-cpu-used", "2",
-  webm,
-]);
+const outputs = [];
+for (const size of SIZES) {
+  const master = path.join(os.tmpdir(), `hero-master-${size.name}.mkv`);
+  run([
+    ...inputs,
+    "-filter_complex",
+    `${joined},scale=${size.w}:${size.h}:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=${size.unsharp}[v]`,
+    "-map", "[v]", "-c:v", "ffv1", "-level", "3", master,
+  ]);
 
-// Desktop poster: the first frame of the encoded video, so the swap to video is seamless.
-const firstFrame = execFileSync(ffmpeg, [
-  "-hide_banner", "-loglevel", "error", "-i", mp4,
-  "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-",
-]);
+  const common = ["-i", master, "-vf", "format=yuv420p", "-an", "-r", String(FPS), "-g", String(GOP), "-keyint_min", String(GOP)];
+
+  const mp4 = path.join(OUT, `hero-${size.name}.mp4`);
+  run([
+    ...common,
+    "-c:v", "libx264", "-preset", "slow", "-crf", process.env.CRF_MP4 ?? "21", "-pix_fmt", "yuv420p",
+    "-x264-params", "aq-mode=3:aq-strength=0.9", "-sc_threshold", "0", "-movflags", "+faststart",
+    mp4,
+  ]);
+
+  const webm = path.join(OUT, `hero-${size.name}.webm`);
+  run([
+    ...common,
+    "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", process.env.CRF_WEBM ?? "24", "-aq-mode", "2",
+    "-row-mt", "1", "-tile-columns", "2", "-deadline", "good", "-cpu-used", "2",
+    webm,
+  ]);
+  rmSync(master);
+  outputs.push(mp4, webm);
+}
+
+// Desktop poster: the first frame of the 1080p video, so the swap to video is seamless.
+const firstFrame = run(["-i", path.join(OUT, "hero-1080.mp4"), "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"]);
 const poster = path.join(OUT, "hero-poster.webp");
 await sharp(firstFrame).webp({ quality: 85 }).toFile(poster);
 
@@ -80,6 +103,6 @@ await house
   .webp({ quality: 82 })
   .toFile(mobilePoster);
 
-for (const f of [mp4, webm, poster, mobilePoster]) {
-  console.log(`${path.relative(process.cwd(), f)}  ${(statSync(f).size / 1024).toFixed(0)} KiB`);
+for (const f of [...outputs, poster, mobilePoster]) {
+  console.log(`${path.relative(process.cwd(), f)}  ${(statSync(f).size / 1024 / 1024).toFixed(2)} MB`);
 }
