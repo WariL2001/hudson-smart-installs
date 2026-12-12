@@ -3,11 +3,16 @@
 import { useRef } from "react";
 import { gsap, ScrollTrigger, useGSAP, MOTION_QUERIES } from "../motion/gsap";
 
+type Sources = { mp4: string; webm: string };
+
 type Props = {
   /** Selector of the hero copy (inside the closest ancestor <section>) that fades out as the scene plays. */
   copySelector: string;
-  mp4: string;
-  webm: string;
+  /** Encodes for large desktop viewports (those matching `largeQuery`). */
+  large: Sources;
+  /** Lighter encodes for every other desktop viewport. */
+  small: Sources;
+  largeQuery: string;
 };
 
 /**
@@ -16,13 +21,15 @@ type Props = {
  * - The <video> renders with no src, so mobile and reduced-motion visitors
  *   download zero video bytes. Sources are attached only inside the desktop
  *   gsap.matchMedia() context, and removed again if that context reverts.
+ * - The encode size is picked once, when that context starts: resizing across
+ *   `largeQuery` later does not swap files mid-scene (no second download).
  * - Nothing is pinned or faded until the first frame is decoded. If the video
  *   never loads or errors, the hero stays a static poster with visible copy.
  * - Seeks are coalesced on GSAP's ticker: at most one per frame, skipped while
  *   a seek is pending or the change is smaller than half a frame, and only
  *   while the hero's ScrollTrigger is active.
  */
-export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
+export default function HeroScrubVideo({ copySelector, large, small, largeQuery }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useGSAP(() => {
@@ -123,6 +130,7 @@ export default function HeroScrubVideo({ copySelector, mp4, webm }: Props) {
       video.addEventListener("error", disableScene);
       // preload="none" is only the server default; on desktop the clip is wanted.
       video.preload = "auto";
+      const { mp4, webm } = window.matchMedia(largeQuery).matches ? large : small;
       video.src = video.canPlayType('video/webm; codecs="vp9"') ? webm : mp4;
       video.load();
 

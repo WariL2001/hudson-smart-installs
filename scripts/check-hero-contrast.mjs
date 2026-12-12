@@ -2,7 +2,9 @@
 //
 // Usage: node scripts/check-hero-contrast.mjs   (after scripts/encode-hero.mjs)
 //
-// - Landscape viewports: every frame of public/media/hero/hero.mp4 (frame 0 is the poster).
+// - Landscape viewports: every frame of both desktop encodes, public/media/hero/hero-1080.mp4 and
+//   hero-720.mp4 (frame 0 is the poster). Each viewport is checked against both: the size served is
+//   picked by viewport width, but sharpening differs slightly between them.
 // - Portrait phones/tablets: public/media/hero/hero-poster-mobile.webp (they never get video).
 // The scrim stops are read from the .hero-scrim rules in app/globals.css. Text line rects were measured in
 // Chrome; re-measure if the hero layout changes. The check is strict: the brightest background
@@ -23,6 +25,7 @@ const VIEWPORTS = {
   "1920x1080": [1905, 1080, false, { eyebrow: [[0.206, 0.5305, 0.2875, 0.3032]], h1: [[0.206, 0.4566, 0.3181, 0.3792], [0.206, 0.4694, 0.3764, 0.4375], [0.206, 0.2937, 0.4347, 0.4958]], body: [[0.206, 0.5053, 0.5162, 0.5356], [0.206, 0.4739, 0.5421, 0.5616], [0.206, 0.4848, 0.5681, 0.5875]], trust: [[0.206, 0.4858, 0.6958, 0.7125]] }],
   "1440x900": [1425, 900, false, { eyebrow: [[0.107, 0.5408, 0.245, 0.2639]], h1: [[0.107, 0.442, 0.2817, 0.355], [0.107, 0.4591, 0.3517, 0.425], [0.107, 0.2242, 0.4217, 0.495]], body: [[0.107, 0.5071, 0.5194, 0.5428], [0.107, 0.4651, 0.5506, 0.5739], [0.107, 0.4797, 0.5817, 0.605]], trust: [[0.107, 0.4811, 0.735, 0.755]] }],
   "1280x720": [1265, 720, false, { eyebrow: [[0.0573, 0.5459, 0.1812, 0.2049]], h1: [[0.0573, 0.4346, 0.2271, 0.3187], [0.0573, 0.4539, 0.3146, 0.4063], [0.0573, 0.1893, 0.4021, 0.4938]], body: [[0.0573, 0.508, 0.5243, 0.5535], [0.0573, 0.4607, 0.5632, 0.5924], [0.0573, 0.4771, 0.6021, 0.6312]], trust: [[0.0573, 0.4787, 0.7937, 0.8187]] }],
+  "1120x800": [1120, 849, false, { eyebrow: [[0.0143, 0.5661, 0.3263, 0.3463]], h1: [[0.0143, 0.4404, 0.3651, 0.4429], [0.0143, 0.4622, 0.4393, 0.5171], [0.0143, 0.1634, 0.5135, 0.5913]], body: [[0.0143, 0.5233, 0.6172, 0.6419], [0.0143, 0.4699, 0.6502, 0.6749], [0.0143, 0.4884, 0.6832, 0.7079]], trust: [[0.0143, 0.431, 0.8445, 0.8681]] }],
   "1024x768": [1009, 768, false, { eyebrow: [[0.0159, 0.6284, 0.2012, 0.2233]], h1: [[0.0159, 0.4889, 0.2441, 0.3301], [0.0159, 0.5131, 0.3262, 0.4121], [0.0159, 0.1814, 0.4082, 0.4941]], body: [[0.0159, 0.5809, 0.5228, 0.5501], [0.0159, 0.5216, 0.5592, 0.5866], [0.0159, 0.5422, 0.5957, 0.623]], trust: [[0.0159, 0.5441, 0.7754, 0.7988]] }],
   "958x910": [943, 910, false, { eyebrow: [[0.017, 0.672, 0.248, 0.267]], h1: [[0.017, 0.523, 0.284, 0.357], [0.017, 0.549, 0.353, 0.426], [0.017, 0.194, 0.422, 0.495]], body: [[0.017, 0.622, 0.519, 0.542], [0.017, 0.558, 0.55, 0.573], [0.017, 0.58, 0.581, 0.604]], trust: [[0.017, 0.582, 0.732, 0.752]] }],
   "844x390": [829, 685, false, { eyebrow: [[0.019, 0.765, 0.165, 0.19]], h1: [[0.019, 0.595, 0.213, 0.309], [0.019, 0.625, 0.305, 0.402], [0.019, 0.221, 0.397, 0.493]], body: [[0.019, 0.707, 0.525, 0.556], [0.019, 0.635, 0.566, 0.597], [0.019, 0.66, 0.607, 0.638]], trust: [[0.019, 0.662, 0.809, 0.835]] }],
@@ -61,9 +64,13 @@ const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
 // --- media ------------------------------------------------------------------------------------
 const SW = 640, SH = 360;
-const raw = execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", "public/media/hero/hero.mp4", "-vf", `scale=${SW}:${SH}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1 << 30 });
 const frameSize = SW * SH * 3;
-const frames = Array.from({ length: raw.length / frameSize }, (_, i) => raw.subarray(i * frameSize, (i + 1) * frameSize));
+const frames = ["hero-1080.mp4", "hero-720.mp4"].flatMap((file) => {
+  const raw = execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", `public/media/hero/${file}`, "-vf", `scale=${SW}:${SH}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1 << 30 });
+  const all = Array.from({ length: raw.length / frameSize }, (_, i) => raw.subarray(i * frameSize, (i + 1) * frameSize));
+  // HeroScrubVideo fades the copy out from 50% of the scroll, so only the first half sits under opaque text.
+  return all.slice(0, Math.floor(OPAQUE_UNTIL * (all.length - 1)) + 1);
+});
 const mob = await sharp("public/media/hero/hero-poster-mobile.webp").removeAlpha().raw().toBuffer({ resolveWithObject: true });
 const mobile = { data: mob.data, w: mob.info.width, h: mob.info.height };
 
@@ -89,14 +96,13 @@ for (const [name, [W, H, portrait, boxes]] of Object.entries(VIEWPORTS)) {
   const line = [];
   for (const [part, box] of Object.entries(boxes)) {
     let min = Infinity, at = 0;
-    const last = Math.floor(OPAQUE_UNTIL * (frames.length - 1));
     for (const rect of box) {
       if (portrait) min = Math.min(min, worst(mobile.data, mobile.w, mobile.h, W, H, true, rect, COLORS[part]));
-      else frames.slice(0, last + 1).forEach((f, n) => { const r = worst(f, SW, SH, W, H, false, rect, COLORS[part]); if (r < min) { min = r; at = n; } });
+      else frames.forEach((f, n) => { const r = worst(f, SW, SH, W, H, false, rect, COLORS[part]); if (r < min) { min = r; at = n; } });
     }
     if (min < 4.5) fail = true;
     line.push(`${part} ${min.toFixed(2)}${portrait ? "" : `@f${at}`}${min < 4.5 ? " FAIL" : ""}`);
   }
-  console.log(`${name.padEnd(9)} ${portrait ? "poster" : `frames 0-${Math.floor(OPAQUE_UNTIL * (frames.length - 1))}`}: ${line.join("  ")}`);
+  console.log(`${name.padEnd(9)} ${portrait ? "poster" : `${frames.length} frames`}: ${line.join("  ")}`);
 }
 process.exitCode = fail ? 1 : 0;
