@@ -235,6 +235,30 @@ Nothing is granted to `anon`. Every policy below targets the `authenticated` rol
 
 Technicians cannot pick or edit times, and cannot touch anyone else's entries.
 
+### Why two read functions are security definer (decided in step 3)
+`hours_report` and `project_team` only read, yet they are `security definer`, not invoker. An early
+draft had `hours_report` as invoker; review round 1 changed it, and step 3 confirmed why. Run as
+invoker, RLS breaks both:
+- `hours_report` joins `projects` for the title. Once an assignment ends, RLS hides that project,
+  so the technician's own entries disappear. That breaks the rule above: a technician keeps their own
+  hours after an assignment ends.
+- `project_team` reads colleagues' `profiles` rows. RLS shows a technician only their own row, so the
+  team would list only the caller. Opening colleague rows would expose phone and email.
+
+The alternatives reopen exactly what review round 1 closed: a policy that lets technicians read
+projects they once logged time on, or colleague profile rows. So both stay definer and do their own
+checks. `hours_report` forces `technician_id = auth.uid()` unless `is_admin()` (totals included), and
+refuses callers that fail `is_active()`. `project_team` requires `is_member(project_id)` or
+`is_admin()` and returns only `id`, `full_name` and `calendar_color` of current, active members.
+`supabase/tests/03_definer_reads.test.sql` proves both halves: it fails if either function becomes
+invoker, and it shows no technician gets another technician's hours, totals or team through any
+argument.
+
+Security Advisor on staging (step 3) warns "authenticated_security_definer_function_executable" for
+all five public RPCs. Accepted as intentional: `check_in`, `check_out` and `set_project_status` are
+the controlled write paths (owner decision), and `hours_report` and `project_team` for the reason
+above.
+
 ### Admin bootstrap and recovery
 - `private.bootstrap_admin(email)`: `execute` is revoked from everyone except the database owner
   (`postgres`, which is what the dashboard SQL Editor runs as). It fails if an active admin already exists.
