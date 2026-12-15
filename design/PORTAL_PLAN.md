@@ -221,9 +221,9 @@ Nothing is granted to `anon`. Every policy below targets the `authenticated` rol
 | `project_admin_notes` | all | **none** |
 | `project_services` | all | select where `is_member(project_id)` |
 | `project_members` | all | select own rows (`technician_id = auth.uid()`), current and ended |
-| `visits` | all (only admins reschedule in phase 1, owner decision) | select where `technician_id = auth.uid()` and `is_member(project_id)`. No insert, update or delete |
+| `visits` | select, insert, update (only admins reschedule in phase 1, owner decision). **Never deleted**: a visit leaves the calendar with `status = 'cancelled'`; a `before delete` trigger refuses deletes for every role (review round 3) | select where `technician_id = auth.uid()` and `is_member(project_id)`. No insert, update or delete |
 | `project_notes` | all | select where `is_member(project_id)`; insert where `is_member(project_id)` and `author_id = auth.uid()`. No update/delete |
-| `time_entries` | select, insert, update (corrections require `edit_reason`, logged in `audit_log`). **No direct delete**: `void_time_entry` below | select where `technician_id = auth.uid()` and `is_active()`. **No direct insert/update/delete**: only through the functions below |
+| `time_entries` | select, insert, update (corrections require `edit_reason`, logged in `audit_log`, and must leave the entry **closed**: only `check_in` opens entries, review round 3). **No direct delete**: `void_time_entry` below | select where `technician_id = auth.uid()` and `is_active()`. **No direct insert/update/delete**: only through the functions below |
 | `audit_log` | select | none |
 
 ### Technician RPCs (`security definer`, called through `supabase.rpc`, execute granted to `authenticated` only)
@@ -234,14 +234,25 @@ Nothing is granted to `anon`. Every policy below targets the `authenticated` rol
   updates that row, so it waits for an in-flight check-in (then refuses: open entry) or new visit (then
   cancels it), and a check-in or visit that arrives while an assignment is being ended waits, then
   fails. (Review round 2.)
-- `check_out(lat?, lng?, accuracy_m?)`: **requires `is_active()`** and then closes the caller's
-  open entry with `now()`. A deactivated technician, or one whose session is past its limits, cannot
-  change their hours. Their open entry stays open, shows up in the admin's alerts, and the admin
-  closes it with a reason. (Review round 1.)
+- `check_out(entry_id, lat?, lng?, accuracy_m?)`: **requires `is_active()`** and the id of the entry
+  to close. It closes that entry with `now()` only if it is the caller's and still open. If it is
+  already closed (a retry whose first response was lost, or an admin closed it), it returns the entry
+  unchanged: a delayed retry never touches the next shift and never overwrites the first checkout's
+  time or location. An unknown id and another technician's entry both fail with "no such time entry".
+  A deactivated technician, or one whose session is past its limits, cannot change their hours. Their
+  open entry stays open, shows up in the admin's alerts, and the admin closes it with a reason.
+  (Review rounds 1 and 3.)
 - `set_project_status(project_id, status)`: requires `is_member(project_id)` and allows only
   `in_progress` or `completed` (owner decision). It changes nothing else, and the change is audited.
 
 Technicians cannot pick or edit times, and cannot touch anyone else's entries.
+
+### Admin corrections (review round 3)
+Admins correct time entries with a direct insert or update and an `edit_reason`, and the result must
+be **closed** (`check_out_at` set). Admins can close an open entry, but they can never insert an open
+entry, reopen a closed one, or edit an open one and leave it open. Open entries exist only through
+`check_in`, which holds the assignment lock, so no correction can leave an open entry on an ended
+assignment, before, during or after the termination.
 
 ### Admin RPC
 - `void_time_entry(entry_id, reason)`: requires `is_admin()` and a non-blank reason. It deletes the
@@ -270,10 +281,10 @@ invoker, and it shows no technician gets another technician's hours, totals or t
 argument.
 
 Security Advisor on staging (step 3) warns "authenticated_security_definer_function_executable" for
-every public RPC. Accepted as intentional (owner decision): `check_in`, `check_out` and
-`set_project_status` are the controlled write paths, and `hours_report` and `project_team` stay
-definer for the reason above. `void_time_entry` (review round 2), the admin-only controlled delete
-checked by `is_admin()` inside, raises the same warning: proposed as intentional, owner to confirm.
+all six public RPCs. Accepted as intentional (owner decision): `check_in`, `check_out` and
+`set_project_status` are the controlled write paths, `hours_report` and `project_team` stay definer
+for the reason above, and `void_time_entry` is the admin-only controlled delete, checked by
+`is_admin()` inside.
 
 ### Admin bootstrap and recovery
 - `private.bootstrap_admin(email)`: `execute` is revoked from everyone except the database owner
@@ -317,6 +328,13 @@ The key cases:
   - fractional entries: technician, project and weekly totals come from raw seconds;
   - direct deletes of time entries are refused for every role; `void_time_entry` needs a reason, and
     `audit_log` keeps it.
+- Review round 3 (`06_round3.test.sql`, race 5 in `05_concurrency.test.sql`):
+  - admins cannot insert an open entry, reopen one (on an ended or a current assignment), or edit an
+    open entry without closing it, also while a termination is in progress;
+  - check out, check in again, then a delayed retry of the first checkout: the retry returns the first
+    result unchanged and the new shift stays open; another technician's entry id fails;
+  - deleting a visit is refused for every role; cancelling a visit with a closed and an open linked
+    entry works, both keep their link, and the technician can still check out.
 
 Run with `npm run test:db` (`supabase test db`) after `npx supabase db reset`.
 
@@ -601,6 +619,10 @@ Review round 2 (Codex adversarial review of step 3, 2026-12-14), applied in
 scheduling lock the assignment row, `hours_report` totals come from raw seconds, time entries are
 voided with a reason instead of deleted, and the local Auth config matches the hosted projects
 (sign-ups off, TOTP on) with an Auth smoke test.
+
+Review round 3 (2026-12-14), applied in `supabase/migrations/0003_portal_fixes.sql` with owner
+decisions: admin corrections can only produce closed entries; `check_out` takes the entry id and is
+idempotent; visits are cancelled, never deleted.
 
 ---
 
