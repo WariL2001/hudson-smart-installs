@@ -1,0 +1,412 @@
+# Operations portal plan (`/portal`)
+
+Rules: `AGENTS.md`. Branch for this plan: `portal-plan`. No code in this branch, only this document.
+
+An internal tool for Hudson Smart Installs staff: projects, schedule, check-in/check-out and hours.
+It lives at `/portal` in this Next.js app, but it must behave like a separate app. It is private,
+`noindex`, never linked from the public site, and it does not change a single byte that public pages ship.
+
+Stack: Supabase (Auth + Postgres with Row Level Security), `@supabase/ssr` + `@supabase/supabase-js`,
+Next.js 16 App Router, Tailwind 4, `zod` (already installed). Mobile-first, installable as a PWA.
+
+Time zone: every timestamp is stored as `timestamptz` (UTC). The UI and reports use
+`America/New_York`. Weeks start on Monday.
+
+---
+
+## 1. Data model
+
+All tables live in the `public` schema (exposed through the Supabase Data API) with RLS **on** and
+**no grants to `anon`**. Helper functions live in a `private` schema, which the Data API does not expose.
+
+### Enums
+| Enum | Values |
+|---|---|
+| `app_role` | `admin`, `technician` |
+| `project_status` | `lead`, `scheduled`, `in_progress`, `on_hold`, `completed`, `cancelled` |
+| `visit_status` | `scheduled`, `done`, `cancelled` |
+
+### Tables
+
+**`profiles`**: one row per staff member, 1:1 with `auth.users`
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | FK → `auth.users.id` on delete cascade |
+| `full_name` | text not null | |
+| `email` | text not null | copied from `auth.users` by trigger, read-only |
+| `phone` | text | |
+| `role` | `app_role` not null default `technician` | only an admin can change it (trigger) |
+| `active` | boolean not null default true | false = no access at all, history kept |
+| `calendar_color` | text | hex color for the calendar |
+| `created_at`, `updated_at` | timestamptz | |
+
+A trigger on `auth.users` insert creates the profile as `technician`. Nobody signs up by
+themselves: users exist only by invitation (section 4).
+
+**`clients`**
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `name` | text not null | person or business |
+| `phone`, `email` | text | |
+| `notes` | text | admin-only notes (technicians never get this column, see RLS) |
+| `created_by` | uuid → profiles | |
+| `created_at`, `updated_at` | timestamptz | |
+
+**`services`**: lookup list, seeded from the site's service categories
+| Column | Type | Notes |
+|---|---|---|
+| `slug` | text PK | e.g. `security-cameras`, `data-cabling`, `tv-mounting` |
+| `label` | text not null | |
+| `active` | boolean default true | |
+| `sort` | int | |
+
+**`projects`**
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `client_id` | uuid → clients not null | |
+| `title` | text not null | e.g. "4 cameras + NVR, rear lot" |
+| `address_line1` | text not null | |
+| `address_line2`, `city`, `state` (default `NJ`), `zip` | text | |
+| `status` | `project_status` not null default `lead` | |
+| `scope` | text | job description visible to the assigned technicians |
+| `internal_notes` | text | admin-only (pricing, client issues) |
+| `created_by` | uuid → profiles | |
+| `created_at`, `updated_at` | timestamptz | |
+
+**`project_services`**: many-to-many
+| `project_id` → projects (cascade), `service_slug` → services | PK (`project_id`, `service_slug`) |
+|---|---|
+
+**`project_members`**: the assignment. A technician sees a project only through this table.
+| Column | Type | Notes |
+|---|---|---|
+| `project_id` | uuid → projects (cascade) | |
+| `technician_id` | uuid → profiles | |
+| `assigned_at`, `assigned_by` | | |
+| PK | (`project_id`, `technician_id`) | |
+
+**`visits`**: calendar entries (one project can have several visits and several technicians)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `project_id`, `technician_id` | uuid | **composite FK → `project_members`**, so a visit can only go to an assigned technician |
+| `starts_at`, `ends_at` | timestamptz not null | check `ends_at > starts_at` |
+| `status` | `visit_status` default `scheduled` | |
+| `notes` | text | e.g. "bring the 24U rack" |
+| `created_by`, `updated_by`, `created_at`, `updated_at` | | |
+
+Index: (`technician_id`, `starts_at`) for the calendar.
+
+**`project_notes`**: field log, written by the admin or the assigned technicians
+| `id`, `project_id` → projects, `author_id` → profiles, `body` text not null, `created_at` |
+|---|
+
+Notes are append-only (no update or delete for technicians), so the log stays trustworthy.
+
+**`time_entries`**: check-in/check-out
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `project_id`, `technician_id` | uuid | composite FK → `project_members` |
+| `visit_id` | uuid → visits, nullable | linked when the check-in matches a visit of that day |
+| `check_in_at` | timestamptz not null | **set by the server (`now()`)**, never by the client |
+| `check_out_at` | timestamptz null | null = still checked in. Check `check_out_at > check_in_at` |
+| `check_in_lat`, `check_in_lng`, `check_in_accuracy_m` | numeric, nullable | only if the user allowed location at that moment |
+| `check_out_lat`, `check_out_lng`, `check_out_accuracy_m` | numeric, nullable | same |
+| `edited_by`, `edited_at`, `edit_reason` | | filled when an admin corrects an entry; `edit_reason` is required for any edit |
+| `created_at` | timestamptz | |
+
+Partial unique index: one open entry per technician
+(`unique (technician_id) where check_out_at is null`).
+
+**`audit_log`**: insert-only, written by triggers on `profiles`, `projects`, `visits`, `time_entries`
+| `id` bigint identity, `actor_id`, `table_name`, `row_id`, `action` (insert/update/delete), `old` jsonb, `new` jsonb, `at` timestamptz |
+|---|
+
+### Derived data
+- **`hours_report(from_date, to_date, technician_id?, project_id?)`**: SQL function (security
+  invoker, so RLS still applies). It returns one row per closed entry plus totals per technician,
+  project and ISO week, computed in `America/New_York`. An entry is counted on its check-in day.
+  Open entries are listed apart, flagged "not checked out", and are not summed.
+- Entries open for more than 12 hours show a "forgot to check out?" warning to the technician and
+  the admin. No automatic close-out: an admin fixes them with a reason.
+
+### Relations at a glance
+```
+auth.users 1─1 profiles
+clients 1─* projects *─* services            (project_services)
+projects 1─* project_members *─1 profiles    (assignment)
+project_members 1─* visits                   (calendar)
+project_members 1─* time_entries *─0..1 visits
+projects 1─* project_notes
+```
+
+---
+
+## 2. Row Level Security
+
+### Helper functions (`private` schema, `security definer`, `stable`, `search_path = ''`)
+- `private.is_active()`: the caller has a profile with `active = true`.
+- `private.is_admin()`: active, `role = 'admin'` **and** `auth.jwt()->>'aal' = 'aal2'`.
+  So an admin who has not passed MFA has technician rights at most (in practice none, since admins
+  are not project members). MFA is enforced by the database, not only by the UI.
+- `private.is_member(project_id)`: the caller is active and in `project_members` for that project.
+
+Policies call them as `(select private.is_admin())` so Postgres evaluates them once per query, not
+once per row.
+
+### Policies per table
+Nothing is granted to `anon`. Every policy below targets the `authenticated` role.
+
+| Table | Admin (aal2) | Technician (active) |
+|---|---|---|
+| `profiles` | all | select own row + names/colors of colleagues on shared projects; update own `full_name`, `phone` only (a trigger blocks changes to `role`, `active`, `email` unless `is_admin()`) |
+| `clients` | all | select only clients of projects where `is_member(project.id)`, **through the `client_contacts` view** (name, phone, email; no `notes`). Column-level `grant select` keeps `notes` out of reach |
+| `services` | all | select |
+| `projects` | all | select where `is_member(id)`. No insert/delete. `internal_notes` is withheld with a column-level grant. Update: only `status`, and only to `in_progress` or `completed` (trigger), if the product decision in section 9 allows it |
+| `project_services` | all | select where `is_member(project_id)` |
+| `project_members` | all | select own rows (`technician_id = auth.uid()`) |
+| `visits` | all (this is how admins reschedule) | select where `technician_id = auth.uid()`. No insert/update/delete in phase 1 |
+| `project_notes` | all | select where `is_member(project_id)`; insert where `is_member(project_id)` and `author_id = auth.uid()`. No update/delete |
+| `time_entries` | all (corrections require `edit_reason`, logged in `audit_log`) | select where `technician_id = auth.uid()`. **No direct insert/update**: only through the two functions below |
+| `audit_log` | select | none |
+
+### Check-in/out functions (`security definer`, called through `supabase.rpc`)
+- `check_in(project_id, lat?, lng?, accuracy_m?)`: requires `is_member(project_id)`, inserts with
+  `technician_id = auth.uid()` and `check_in_at = now()`, links today's visit if there is one, and
+  fails if the caller already has an open entry.
+- `check_out(lat?, lng?, accuracy_m?)`: closes the caller's open entry with `now()`.
+
+Technicians cannot pick or edit times, and cannot touch anyone else's entries.
+
+### Tests
+SQL tests (pgTAP with the Supabase CLI, `supabase/tests/`) for each policy, run as an admin with aal2,
+an admin with aal1, technician A, technician B, an inactive technician and `anon`. The key cases:
+technician B never sees A's projects, visits or hours, and an admin with aal1 gets nothing admin-only.
+
+---
+
+## 3. Routes and screens
+
+Mobile layout: a top bar with the logo on its light plate, the page title and an avatar menu, plus a
+**bottom tab bar** (Today · Projects · Calendar · Hours · More). Tap targets are at least 44 px.
+On desktop (≥ 1024 px) the tab bar becomes a left sidebar.
+
+| Route | Who | Mobile view |
+|---|---|---|
+| `/portal/login` | public | Logo, email field, "Email me a link" (primary) and "Use password" (switch). Generic errors only, so it never reveals whether an email exists |
+| `/portal/auth/confirm` | public route handler | Verifies the `token_hash` from the email (magic link, invite, recovery), sets the session cookie, then redirects. No UI |
+| `/portal/auth/set-password` | signed in | After an invite or recovery: set a password (optional for technicians) |
+| `/portal/mfa` | signed in | Admins without a factor: QR code + manual key + 6-digit check. Admins with a factor: 6-digit check only |
+| `/portal` (Today) | all | **Technician:** a big check-in/check-out card on top (live timer when checked in, project name, "Check out" button), then today's visits as cards (time, client, address with "Open in Maps", services). **Admin:** the same plus "Who's on site now" (open entries), today's visits for all technicians, and alerts (open more than 12 h, visits without a technician) |
+| `/portal/projects` | all | Search + status filter chips; a list of cards (title, client, city, status badge, next visit). Technicians see only assigned projects. Admin: "+" floating button |
+| `/portal/projects/new` | admin | One-column form: client (pick or create inline), address, services (checkbox chips), status, scope, internal notes, assigned technicians |
+| `/portal/projects/[id]` | admin, assigned tech | Header (title, status, client tap-to-call), address + Maps link, services, scope, upcoming visits, notes log with an "Add note" field, my time entries on this project. **Sticky bottom bar: "Check in" / "Check out"**. Admin also sees internal notes, all technicians' time, and Edit / Assign / Schedule visit |
+| `/portal/projects/[id]/edit` | admin | Same form as new |
+| `/portal/calendar` | all | `?view=week\|month&date=YYYY-MM-DD&tech=<id>`. **Mobile week view** = a day-strip on top plus an agenda list for the picked day (not a 7-column grid). **Mobile month view** = a compact grid with a dot per visit; tapping a day opens its agenda. Admin: technician filter (one tech or all, colored by `calendar_color`); tapping a visit opens a bottom sheet with "Reschedule" (date + start/end pickers + technician), "Cancel visit". On desktop the admin can also drag a visit in the week grid. Technicians: own visits, read-only |
+| `/portal/hours` | all | Week picker (← this week →), total hours, then a day-by-day list of entries (project, in, out, duration, a pin icon if a location was stored). Technicians: own entries only. Admin: filters for technician, project and date range, totals by technician / project / week, "Fix" on an entry (bottom sheet, reason required), and **Export CSV** |
+| `/portal/hours/export` | all (RLS-scoped) | Route handler that returns `text/csv` for the current filters. Cells starting with `= + - @` get a leading `'` (CSV injection) |
+| `/portal/team` | admin | A list of staff (name, role, active badge, MFA on/off). "Invite technician" (name, email, phone, role) |
+| `/portal/team/[id]` | admin | Edit name, phone, color, role; Deactivate / Reactivate; a list of assigned projects |
+| `/portal/account` | all | My name and phone, change password, MFA status (admins: manage factors), sign out, "Install app" hint |
+| `/portal/offline` | all | Shown by the service worker when there is no network |
+
+Data is read in server components with the user's session (RLS applies). Writes are server actions
+validated with `zod`, and each one checks the session and role again. The only browser-side Supabase
+use is for auth-only steps where the API requires it (MFA enrolment QR code).
+
+Location at check-in/out: on the button press only, the client calls
+`navigator.geolocation.getCurrentPosition` once (timeout 8 s, `maximumAge: 0`). If the user refuses or
+it times out, the check-in goes ahead without a location. No `watchPosition`, no background
+tracking, no location anywhere else. The first time, a short explainer says what is stored and who
+sees it (the technician and the admins).
+
+---
+
+## 4. Auth flow and security rules
+
+### Sign-in
+- **Invite-only.** Public sign-ups are off in Supabase. An admin invites from `/portal/team` (a server
+  action that uses the secret key, see below). The invite email links to `/portal/auth/confirm`, then
+  to `/portal/auth/set-password`.
+- **Magic link** (default for technicians) or **email + password** (min. 12 characters).
+- Email links use `token_hash` + `verifyOtp` on our own `/portal/auth/confirm` route (the PKCE/SSR
+  pattern), so they work on a phone even when the link opens in a different browser than the one
+  that asked for it.
+- Login, magic link and reset show the same message whether or not the email exists.
+
+### MFA
+- **Admins must use TOTP** (authenticator app). After sign-in, an admin at `aal1` is sent to
+  `/portal/mfa` and cannot reach any other portal page. The RLS helper `is_admin()` also requires
+  `aal2`, so the API is closed too, not only the UI.
+- **Step-up:** if an admin's last TOTP check (the `amr` claim timestamp) is older than 12 hours, the
+  proxy sends them back to `/portal/mfa` to verify again.
+- Recovery: each admin enrols two factors (phone + a backup device), and there are at least two admins
+  so one can reset the other. Technicians may enable MFA but it is not required.
+
+### Sessions
+- Access token (JWT) lifetime: 1 hour (Supabase default), refreshed by `@supabase/ssr` in the proxy.
+- Technicians stay signed in on their phone (refresh token) until they sign out, are deactivated or
+  the session limits below hit. Admins get the 12-hour MFA step-up above.
+- If the Supabase plan allows it (Pro): session time-box 30 days and inactivity timeout 7 days.
+  On the Free plan the same limits are enforced in the proxy from the JWT's session data.
+- **Deactivation** sets `profiles.active = false` (RLS shuts all data off at once) **and** bans the
+  user through the admin API, which revokes their refresh tokens.
+- Server code authorizes with `supabase.auth.getUser()` / `getClaims()` (verified), never with
+  `getSession()` alone.
+
+### Secrets and environment variables
+| Variable | Where | Exposed to the browser? |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local`, Vercel | yes (safe) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env.local`, Vercel | yes (safe: RLS protects the data) |
+| `SUPABASE_SECRET_KEY` | `.env.local`, Vercel (Production and Preview, each with its own project's key), **marked Sensitive** | **never** |
+
+- No secrets in the repo. `.env*` is already in `.gitignore`. Add `.env.example` with the **names only**
+  (and a `!.env.example` line in `.gitignore`).
+- The secret key is used in exactly one file, `app/(portal)/portal/_lib/supabase/admin.ts`, which
+  starts with `import "server-only"`. It is used only for invite, ban and unban, after checking that the caller is
+  an admin at `aal2`.
+- Preview and local use a **staging** Supabase project; Production uses the **production** project.
+  Vercel env vars are scoped per environment, so a preview can never touch real data.
+
+### HTTP headers for `/portal/*` (in `next.config.ts` `headers()`)
+- `X-Robots-Tag: noindex, nofollow, noarchive`
+- `Cache-Control: private, no-store` on pages and the CSV export
+- `Referrer-Policy: no-referrer`
+- `X-Frame-Options: DENY` / CSP `frame-ancestors 'none'`
+- `Permissions-Policy: geolocation=(self), camera=(), microphone=()`
+- A Content-Security-Policy for the portal (self + the Supabase project URL for `connect-src`), no
+  analytics origins.
+
+---
+
+## 5. Keeping the public site unaffected
+
+1. **Separate root layouts with route groups.** Today `app/layout.tsx` is the only root layout and it
+   carries the navbar, footer, Google Analytics, JSON-LD, Lenis and the cream body. It moves to
+   `app/(site)/layout.tsx`, with every public route folder moved into `app/(site)/`. **URLs do not
+   change** (route groups do not appear in the URL). The portal gets its own root layout,
+   `app/(portal)/layout.tsx`, with its own `<html>`/`<body>`, fonts and CSS, and no GA, Lenis, GSAP,
+   navbar or footer.
+   - `robots.ts`, `sitemap.ts` and `api/contact` stay at the `app/` root. `opengraph-image.tsx` and
+     `icon.png` move with the site (check after the move that they still resolve).
+   - A move between two root layouts is a full page load, which is fine because nothing links
+     between them.
+   - A shared `app/styles/tokens.css` (the `@theme` color and font tokens) is imported by both
+     `globals.css` and `portal.css`, so the portal matches the site's night palette, Archivo/Inter,
+     brand-orange CTAs and the logo on its light plate, without loading the site's CSS.
+2. **The proxy runs only on `/portal`.** Next 16 renamed `middleware.ts` to `proxy.ts` (check the
+   installed docs before writing it). Its `matcher` is `['/portal/:path*']` minus static files, so public
+   requests never run it and their caching stays the same.
+3. **No shared client bundles.** Supabase packages and portal components are imported only under
+   `app/(portal)/`. An ESLint `no-restricted-imports` rule enforces both directions:
+   - files outside `app/(portal)/` cannot import `@supabase/*` or anything in `app/(portal)/`;
+   - portal files cannot import `app/components/motion/*`, `gsap` or `lenis`.
+   After every portal step: compare the `next build` route table for public pages (First Load JS must
+   not grow) and grep the public pages' chunks for `supabase`.
+4. **Noindex, three layers:** `metadata.robots = { index: false, follow: false, nocache: true }` in
+   the portal layout, the `X-Robots-Tag` header, and `/portal` is left out of `sitemap.ts`.
+   We do **not** add `Disallow: /portal` to `robots.txt`: it would advertise the path, and it
+   would stop crawlers from seeing the noindex.
+5. **Never linked.** No link from any public page, footer or sitemap. Staff use a bookmark or the
+   installed app.
+6. **Separate PWA.** The portal's manifest (`/portal/manifest.webmanifest`, `scope` and `start_url`
+   `/portal/`) and service worker (`/portal/sw.js`, scope `/portal/`) cannot control public pages.
+   The site's `site.webmanifest` stays as is.
+
+---
+
+## 6. PWA
+
+- Manifest: name "HSI Portal", `display: standalone`, `theme_color` night ink `#0A1622`, icons made
+  from the existing icon (192, 512, maskable). The logo file itself is not changed.
+- Service worker, hand-written (no plugin): it precaches the app shell, the offline page and icons.
+  Pages and API answers use network-first and are **never cached**, since they are private data.
+  Phase 1 needs a connection to check in, and says so clearly when there is none. An offline check-in queue is
+  a later phase.
+- iOS: `apple-mobile-web-app-capable` meta, a touch icon, and an "Add to Home Screen" hint on
+  `/portal/account`, since iOS shows no install prompt.
+
+---
+
+## 7. Build order
+
+Each step is one branch, small commits, a Vercel preview, then `/codex:adversarial-review`
+(AGENTS.md) before merging.
+
+| # | Step | How to test on the preview |
+|---|---|---|
+| 0 | **Owner setup** (section 8): staging project, env vars in Vercel Preview | Vercel shows the three variables for Preview |
+| 1 | **Route-group split**: move the site into `app/(site)/`, no visual change | Every public URL, redirect, `sitemap.xml`, `robots.txt`, OG image, favicon and 404 look exactly as before; same Lighthouse score and First Load JS |
+| 2 | **Portal shell**: `app/(portal)/layout.tsx`, `tokens.css`, a static `/portal/login` page, `proxy.ts` with the matcher, headers, ESLint boundary rule | `curl -I /portal/login` shows `X-Robots-Tag`; the page source has `noindex`; public chunks have no Supabase; `npm run lint` fails on a test import across the boundary |
+| 3 | **Database**: `supabase/migrations/0001_portal.sql` (enums, tables, triggers, helpers, RLS, check-in functions, services seed) + pgTAP tests | `supabase test db` passes locally; migration applied to staging; Security Advisor shows no RLS warnings |
+| 4 | **Auth**: login (magic link + password), `/auth/confirm`, set password, sign out, session refresh in the proxy | On the preview: a staging user signs in both ways on a phone; a signed-out visit to `/portal` redirects to login |
+| 5 | **MFA**: enrol, verify, aal2 gate, 12-hour step-up | A staging admin cannot pass `/portal/mfa` without a code; with an `aal1` session, admin data comes back empty |
+| 6 | **Team**: list, invite, edit, deactivate/reactivate | Invite a test email → it receives the email → sets a password; deactivating it kills its session on the phone |
+| 7 | **Projects**: clients, projects, services, assignment, notes log | A technician sees only assigned projects and no internal notes; the admin sees all |
+| 8 | **Calendar**: visits, week/month views, reschedule (sheet on mobile, drag on desktop) | Reschedule on a phone; the technician's calendar updates; overlapping visits show a warning |
+| 9 | **Check-in/out + Today**: RPC functions, location prompt, timer, 12-hour warning | Check in with location allowed, then denied; a second check-in is refused; times come from the server |
+| 10 | **Hours report + CSV** | Totals match a hand-made sum for a test week; the CSV opens in Excel/Sheets; a technician's CSV holds only their own rows |
+| 11 | **PWA**: manifest, icons, service worker, offline page | Install on Android and iOS; airplane mode shows the offline page; public pages are not under the service worker (DevTools → Application) |
+| 12 | **Hardening**: CSP, `audit_log` review screen, location retention job, `/security-review` | No CSP errors in the console; the security review is clean |
+
+Production goes live after step 12: run the same migration on the production project, set the
+Production env vars, invite the real staff.
+
+---
+
+## 8. What you set up yourself in Supabase (and Vercel)
+
+Do these in the dashboards. **Never paste keys or passwords into chat.** Keys go straight from the
+Supabase dashboard into Vercel and into your own `.env.local`.
+
+1. **Create two projects**: `hsi-portal-staging` and `hsi-portal-prod`, region US East. Save each database
+   password in your password manager.
+2. **Auth → Sign In / Providers → Email:** enabled, "Confirm email" on.
+   **Turn off "Allow new users to sign up"** (invite-only).
+3. **Auth → URL Configuration**
+   - Site URL: staging `http://localhost:3000/portal`, production `https://www.hudsonsmartinstalls.com/portal`.
+   - Redirect URLs: on **staging** add `http://localhost:3000/portal/**` and your Vercel preview pattern
+     (`https://*-<your-vercel-team>.vercel.app/portal/**`). On **production** add only
+     `https://www.hudsonsmartinstalls.com/portal/**`.
+4. **Auth → Email Templates** (both projects): change the Magic Link, Invite and Reset Password links to
+   `{{ .RedirectTo }}/auth/confirm?token_hash={{ .TokenHash }}&type=<magiclink|invite|recovery>`.
+   The exact text will be in the step 4 pull request.
+5. **Auth → SMTP:** set up custom SMTP (the built-in sender is rate-limited and only for testing).
+   You can use the same provider as the contact form. Type the credentials in the dashboard only.
+6. **Auth → Multi-Factor:** TOTP enabled (on by default).
+7. **Auth → Sessions** (Pro plan only): time-box 30 days, inactivity timeout 7 days. On Free, skip
+   this, since the app enforces it.
+8. **Auth → Attack Protection:** enable leaked-password protection (Pro) and, if you want, CAPTCHA
+   (Cloudflare Turnstile) for login.
+9. **API keys:** in Project Settings → API Keys, copy the **publishable** and **secret** keys and paste them
+   directly into:
+   - Vercel → Project → Settings → Environment Variables: the staging values scoped to **Preview**
+     (and Development), the production values scoped to **Production**. Mark `SUPABASE_SECRET_KEY` as
+     **Sensitive**.
+   - Your local `.env.local` (staging values). It is already gitignored.
+10. **Supabase CLI** on your machine: run `! npx supabase login` and `! npx supabase link --project-ref <staging-ref>` in this session
+    yourself. The token stays in your keychain, and migrations can then be pushed without anyone handling keys.
+11. **First admin** (after step 3's migration is applied): Auth → Users → "Invite user" with your email,
+    accept it, then in the SQL Editor run
+    `update public.profiles set role = 'admin' where email = '<your email>';`
+    Then sign in and enrol TOTP on two devices. Repeat for a second admin.
+12. **Vercel → Deployment Protection:** keep Vercel Authentication on for previews.
+13. **Backups:** daily backups come with Pro. On Free, plan a weekly `pg_dump` export.
+
+---
+
+## 9. Open questions (product decisions for the owner)
+
+1. Can technicians **reschedule** their own visits, or only ask the admin? This plan says admin only in
+   phase 1.
+2. Can technicians change project **status** (to In progress or Completed)? This plan says yes,
+   limited to those two values.
+3. How long do we keep stored **locations**? Proposal: 90 days, then a nightly job sets
+   lat/lng to null (the times stay).
+4. Should technicians see the client's **phone and email**? This plan says yes, for assigned projects only.
+5. Is the Supabase project on **Free or Pro**? This changes the session and backup items above.
+6. Should **overtime or breaks** be in the hours report? Phase 1 counts raw check-in to check-out time.
