@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import Hero from "./components/home/Hero";
-import InstallScene from "./components/home/InstallScene";
-import LightsOn from "./components/home/LightsOn";
-import Services from "./components/home/Services";
-import Businesses from "./components/home/Businesses";
-import CameraPlanner from "./components/home/CameraPlanner";
-import Proof from "./components/home/Proof";
-import About from "./components/home/About";
-import Faq from "./components/home/Faq";
-import Quote from "./components/home/Quote";
+import Hero from "../components/home/Hero";
+import InstallScene from "../components/home/InstallScene";
+import LightsOn from "../components/home/LightsOn";
+import Services from "../components/home/Services";
+import Businesses from "../components/home/Businesses";
+import CameraPlanner from "../components/home/CameraPlanner";
+import Proof from "../components/home/Proof";
+import About from "../components/home/About";
+import Faq from "../components/home/Faq";
+import Quote from "../components/home/Quote";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
