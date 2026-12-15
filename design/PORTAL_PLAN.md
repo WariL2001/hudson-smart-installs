@@ -35,7 +35,7 @@ All tables live in the `public` schema (exposed through the Supabase Data API) w
 | `full_name` | text not null | |
 | `email` | text not null | copied from `auth.users` by trigger, read-only |
 | `phone` | text | |
-| `role` | `app_role` not null default `technician` | only an admin can change it (trigger) |
+| `role` | `app_role` not null default `technician` | only an admin (or the bootstrap function) can change it (trigger) |
 | `active` | boolean not null default true | false = no access at all, history kept |
 | `calendar_color` | text | hex color for the calendar |
 | `created_at`, `updated_at` | timestamptz | |
@@ -48,10 +48,17 @@ themselves: users exist only by invitation (section 4).
 |---|---|---|
 | `id` | uuid PK | |
 | `name` | text not null | person or business |
-| `phone`, `email` | text | |
-| `notes` | text | admin-only notes (technicians never get this column, see RLS) |
+| `phone`, `email` | text | technicians see these only for clients of their current assignments |
 | `created_by` | uuid → profiles | |
 | `created_at`, `updated_at` | timestamptz | |
+
+**`client_admin_notes`**: admin-only, 1:1 with `clients`
+| `client_id` uuid PK → clients (cascade), `notes` text, `updated_by`, `updated_at` |
+|---|
+
+Admin-only fields live in their own tables, never as columns next to data that technicians can read.
+Both roles use the same Postgres role (`authenticated`), so column-level grants cannot tell an admin
+from a technician. RLS can, but it works on whole rows. (Review round 1.)
 
 **`services`**: lookup list, seeded from the site's service categories
 | Column | Type | Notes |
@@ -71,21 +78,33 @@ themselves: users exist only by invitation (section 4).
 | `address_line2`, `city`, `state` (default `NJ`), `zip` | text | |
 | `status` | `project_status` not null default `lead` | |
 | `scope` | text | job description visible to the assigned technicians |
-| `internal_notes` | text | admin-only (pricing, client issues) |
 | `created_by` | uuid → profiles | |
 | `created_at`, `updated_at` | timestamptz | |
+
+**`project_admin_notes`**: admin-only, 1:1 with `projects`
+| `project_id` uuid PK → projects (cascade), `internal_notes` text (pricing, client issues), `updated_by`, `updated_at` |
+|---|
 
 **`project_services`**: many-to-many
 | `project_id` → projects (cascade), `service_slug` → services | PK (`project_id`, `service_slug`) |
 |---|---|
 
-**`project_members`**: the assignment. A technician sees a project only through this table.
+**`project_members`**: the assignment. A technician sees a project only through a **current** row
+in this table. Rows are never deleted, so history keeps its foreign keys.
 | Column | Type | Notes |
 |---|---|---|
-| `project_id` | uuid → projects (cascade) | |
+| `project_id` | uuid → projects (restrict) | |
 | `technician_id` | uuid → profiles | |
 | `assigned_at`, `assigned_by` | | |
-| PK | (`project_id`, `technician_id`) | |
+| `ended_at`, `ended_by` | timestamptz / uuid, nullable | null = current. Ending an assignment removes access at once |
+| PK | (`project_id`, `technician_id`) | reassigning sets `ended_at` back to null |
+
+Ending an assignment (an admin action):
+- It is refused while the technician has an open time entry on that project. The admin first closes
+  that entry, with a reason.
+- It cancels that technician's future `scheduled` visits on the project.
+- Past visits and time entries stay, and the technician keeps seeing their own hours (section 2,
+  `hours_report`).
 
 **`visits`**: calendar entries (one project can have several visits and several technicians)
 | Column | Type | Notes |
@@ -125,17 +144,33 @@ Partial unique index: one open entry per technician
 | `id` bigint identity, `actor_id`, `table_name`, `row_id`, `action` (insert/update/delete), `old` jsonb, `new` jsonb, `at` timestamptz |
 |---|
 
+**Location never enters the audit log.** The audit trigger removes `check_in_lat`, `check_in_lng`,
+`check_in_accuracy_m`, `check_out_lat`, `check_out_lng` and `check_out_accuracy_m` from both `old`
+and `new` before it inserts. It records only `location_changed: true`. The 90-day purge therefore
+leaves no copy behind, and the purge itself writes no coordinates. (Review round 1.)
+
+### Location retention (owner decision)
+Stored locations are kept **90 days**. A nightly `pg_cron` job (available on the Free plan) sets the
+six location columns to null on entries whose `check_in_at` is older than 90 days. Times stay.
+
 ### Derived data
-- **`hours_report(from_date, to_date, technician_id?, project_id?)`**: SQL function (security
-  invoker, so RLS still applies). It returns one row per closed entry plus totals per technician,
-  project and ISO week, computed in `America/New_York`. An entry is counted on its check-in day.
-  Open entries are listed apart, flagged "not checked out", and are not summed.
+- **`hours_report(from_date, to_date, technician_id?, project_id?)`**: a `security definer` function.
+  For an admin it returns any technician. For anyone else it forces `technician_id = auth.uid()`
+  and returns only the project title, not the scope, client or notes. So a technician still sees
+  their own hours after an assignment ends, without regaining access to that project. It returns one
+  row per closed entry plus totals per technician, project and ISO week, computed in
+  `America/New_York`. An entry is counted on its check-in day. Open entries are listed apart,
+  flagged "not checked out", and are not summed.
+- **Phase 1 counts raw check-in to check-out time.** No breaks, overtime or rounding (owner decision).
+  See "Later" (section 10).
 - Entries open for more than 12 hours show a "forgot to check out?" warning to the technician and
   the admin. No automatic close-out: an admin fixes them with a reason.
 
 ### Relations at a glance
 ```
 auth.users 1─1 profiles
+clients 1─0..1 client_admin_notes
+projects 1─0..1 project_admin_notes
 clients 1─* projects *─* services            (project_services)
 projects 1─* project_members *─1 profiles    (assignment)
 project_members 1─* visits                   (calendar)
@@ -148,11 +183,23 @@ projects 1─* project_notes
 ## 2. Row Level Security
 
 ### Helper functions (`private` schema, `security definer`, `stable`, `search_path = ''`)
-- `private.is_active()`: the caller has a profile with `active = true`.
-- `private.is_admin()`: active, `role = 'admin'` **and** `auth.jwt()->>'aal' = 'aal2'`.
-  So an admin who has not passed MFA has technician rights at most (in practice none, since admins
-  are not project members). MFA is enforced by the database, not only by the UI.
-- `private.is_member(project_id)`: the caller is active and in `project_members` for that project.
+- `private.session_ok()`: the JWT's `session_id` still exists in `auth.sessions`; that session was
+  created less than **30 days** ago, and it was last refreshed less than **7 days** ago. This is how
+  the session limits apply on the Free plan, **in the database**, so a direct Data API call with an
+  old token fails too, not only the portal pages. Check the `auth.sessions` column names
+  (`created_at`, `refreshed_at`/`updated_at`) against the live schema in step 3.
+- `private.is_active()`: `session_ok()` and the caller has a profile with `active = true`.
+- `private.is_admin()`: `is_active()`, `role = 'admin'`, `auth.jwt()->>'aal' = 'aal2'`, **and** a
+  `totp` entry in the JWT's `amr` claim with a timestamp less than **12 hours** old.
+  The MFA step-up is therefore enforced by the database, not only by the proxy. An admin whose MFA
+  check is stale gets no admin data through any client, and in practice no data at all, since admins
+  are not project members. (Review round 1.)
+- `private.is_member(project_id)`: `is_active()` and a **current** row (`ended_at is null`) in
+  `project_members` for the caller and that project.
+
+All functions in `private` and every RPC below: `revoke execute ... from public, anon`, then
+`grant execute ... to authenticated` only where a client needs to call it. Postgres grants
+`execute` to `PUBLIC` by default, so the revoke is required.
 
 Policies call them as `(select private.is_admin())` so Postgres evaluates them once per query, not
 once per row.
@@ -162,29 +209,67 @@ Nothing is granted to `anon`. Every policy below targets the `authenticated` rol
 
 | Table | Admin (aal2) | Technician (active) |
 |---|---|---|
-| `profiles` | all | select own row + names/colors of colleagues on shared projects; update own `full_name`, `phone` only (a trigger blocks changes to `role`, `active`, `email` unless `is_admin()`) |
-| `clients` | all | select only clients of projects where `is_member(project.id)`, **through the `client_contacts` view** (name, phone, email; no `notes`). Column-level `grant select` keeps `notes` out of reach |
+| `profiles` | all | select **own row only**; update own row (a trigger blocks changes to `role`, `active` and `email` unless `is_admin()` or the bootstrap function). Colleagues' names and colors come from the `project_team(project_id)` RPC (security definer: requires `is_member(project_id)` and returns only `id`, `full_name` and `calendar_color` of the current members). No colleague phone or email |
+| `clients` | all | select where the client has a project with `is_member(project.id)`. The row holds name, phone and email only (owner decision: contacts on assigned projects only) |
+| `client_admin_notes` | all | **none** |
 | `services` | all | select |
-| `projects` | all | select where `is_member(id)`. No insert/delete. `internal_notes` is withheld with a column-level grant. Update: only `status`, and only to `in_progress` or `completed` (trigger), if the product decision in section 9 allows it |
+| `projects` | all | select where `is_member(id)`. **No insert, update or delete.** Status changes go through the `set_project_status` RPC below |
+| `project_admin_notes` | all | **none** |
 | `project_services` | all | select where `is_member(project_id)` |
-| `project_members` | all | select own rows (`technician_id = auth.uid()`) |
-| `visits` | all (this is how admins reschedule) | select where `technician_id = auth.uid()`. No insert/update/delete in phase 1 |
+| `project_members` | all | select own rows (`technician_id = auth.uid()`), current and ended |
+| `visits` | all (only admins reschedule in phase 1, owner decision) | select where `technician_id = auth.uid()` and `is_member(project_id)`. No insert, update or delete |
 | `project_notes` | all | select where `is_member(project_id)`; insert where `is_member(project_id)` and `author_id = auth.uid()`. No update/delete |
-| `time_entries` | all (corrections require `edit_reason`, logged in `audit_log`) | select where `technician_id = auth.uid()`. **No direct insert/update**: only through the two functions below |
+| `time_entries` | all (corrections require `edit_reason`, logged in `audit_log`) | select where `technician_id = auth.uid()` and `is_active()`. **No direct insert/update**: only through the functions below |
 | `audit_log` | select | none |
 
-### Check-in/out functions (`security definer`, called through `supabase.rpc`)
+### Technician RPCs (`security definer`, called through `supabase.rpc`, execute granted to `authenticated` only)
 - `check_in(project_id, lat?, lng?, accuracy_m?)`: requires `is_member(project_id)`, inserts with
   `technician_id = auth.uid()` and `check_in_at = now()`, links today's visit if there is one, and
   fails if the caller already has an open entry.
-- `check_out(lat?, lng?, accuracy_m?)`: closes the caller's open entry with `now()`.
+- `check_out(lat?, lng?, accuracy_m?)`: **requires `is_active()`** and then closes the caller's
+  open entry with `now()`. A deactivated technician, or one whose session is past its limits, cannot
+  change their hours. Their open entry stays open, shows up in the admin's alerts, and the admin
+  closes it with a reason. (Review round 1.)
+- `set_project_status(project_id, status)`: requires `is_member(project_id)` and allows only
+  `in_progress` or `completed` (owner decision). It changes nothing else, and the change is audited.
 
 Technicians cannot pick or edit times, and cannot touch anyone else's entries.
 
+### Admin bootstrap and recovery
+- `private.bootstrap_admin(email)`: `execute` is revoked from everyone except the database owner
+  (`postgres`, which is what the dashboard SQL Editor runs as). It fails if an active admin already exists.
+  It sets that profile to `admin` and writes an `audit_log` row. The profile-protection trigger lets a
+  change through only when `is_admin()` is true, or when this function sets a transaction-local flag
+  (`set_config('portal.bootstrap', 'on', true)`). So the first admin can be created on a fresh database,
+  and no client can ever take that path. (Review round 1.)
+- Recovery when the only admin loses their TOTP devices: as the Supabase **project owner**, in the
+  dashboard, remove the user's MFA factors (Authentication → Users → the user, or in the SQL Editor
+  `delete from auth.mfa_factors where user_id = '<id>'`). Then sign in and enrol again.
+  This makes the **Supabase account itself** the root of trust, so it must have its own MFA
+  (section 8).
+
 ### Tests
-SQL tests (pgTAP with the Supabase CLI, `supabase/tests/`) for each policy, run as an admin with aal2,
-an admin with aal1, technician A, technician B, an inactive technician and `anon`. The key cases:
-technician B never sees A's projects, visits or hours, and an admin with aal1 gets nothing admin-only.
+SQL tests (pgTAP with the Supabase CLI, `supabase/tests/`) for each policy and RPC, run as each of
+these callers:
+- an admin with fresh aal2;
+- an admin with aal2 but TOTP older than 12 hours;
+- an admin with aal1;
+- technician A (current assignment) and technician B (no assignment);
+- technician C (assignment ended);
+- an inactive technician;
+- a session older than 30 days, or idle for more than 7 days;
+- `anon`.
+
+The key cases:
+- B never sees A's projects, visits or hours.
+- C keeps their own `hours_report` rows but loses the project, client and visits.
+- No technician can read `client_admin_notes`, `project_admin_notes` or a colleague's profile row,
+  through any client.
+- The stale-TOTP and aal1 admins get nothing admin-only.
+- The inactive technician's `check_out` fails.
+- No location value appears in `audit_log` after a check-in, an admin edit or the 90-day purge.
+- `bootstrap_admin` works on a fresh database, fails once an admin exists, and cannot be executed by
+  `authenticated`.
 
 ---
 
@@ -203,7 +288,7 @@ On desktop (≥ 1024 px) the tab bar becomes a left sidebar.
 | `/portal` (Today) | all | **Technician:** a big check-in/check-out card on top (live timer when checked in, project name, "Check out" button), then today's visits as cards (time, client, address with "Open in Maps", services). **Admin:** the same plus "Who's on site now" (open entries), today's visits for all technicians, and alerts (open more than 12 h, visits without a technician) |
 | `/portal/projects` | all | Search + status filter chips; a list of cards (title, client, city, status badge, next visit). Technicians see only assigned projects. Admin: "+" floating button |
 | `/portal/projects/new` | admin | One-column form: client (pick or create inline), address, services (checkbox chips), status, scope, internal notes, assigned technicians |
-| `/portal/projects/[id]` | admin, assigned tech | Header (title, status, client tap-to-call), address + Maps link, services, scope, upcoming visits, notes log with an "Add note" field, my time entries on this project. **Sticky bottom bar: "Check in" / "Check out"**. Admin also sees internal notes, all technicians' time, and Edit / Assign / Schedule visit |
+| `/portal/projects/[id]` | admin, assigned tech | Header (title, status, client tap-to-call / email), address + Maps link, services, scope, upcoming visits, notes log with an "Add note" field, my time entries on this project. **Sticky bottom bar: "Check in" / "Check out"**. Technicians get a status button limited to "Start (In progress)" and "Mark completed". Admin also sees internal notes, all technicians' time, and Edit / Assign / End assignment / Schedule visit |
 | `/portal/projects/[id]/edit` | admin | Same form as new |
 | `/portal/calendar` | all | `?view=week\|month&date=YYYY-MM-DD&tech=<id>`. **Mobile week view** = a day-strip on top plus an agenda list for the picked day (not a 7-column grid). **Mobile month view** = a compact grid with a dot per visit; tapping a day opens its agenda. Admin: technician filter (one tech or all, colored by `calendar_color`); tapping a visit opens a bottom sheet with "Reschedule" (date + start/end pickers + technician), "Cancel visit". On desktop the admin can also drag a visit in the week grid. Technicians: own visits, read-only |
 | `/portal/hours` | all | Week picker (← this week →), total hours, then a day-by-day list of entries (project, in, out, duration, a pin icon if a location was stored). Technicians: own entries only. Admin: filters for technician, project and date range, totals by technician / project / week, "Fix" on an entry (bottom sheet, reason required), and **Export CSV** |
@@ -242,16 +327,22 @@ sees it (the technician and the admins).
   `/portal/mfa` and cannot reach any other portal page. The RLS helper `is_admin()` also requires
   `aal2`, so the API is closed too, not only the UI.
 - **Step-up:** if an admin's last TOTP check (the `amr` claim timestamp) is older than 12 hours, the
-  proxy sends them back to `/portal/mfa` to verify again.
-- Recovery: each admin enrols two factors (phone + a backup device), and there are at least two admins
-  so one can reset the other. Technicians may enable MFA but it is not required.
+  database denies admin access (`is_admin()`, section 2). The proxy reads the same claim and sends the
+  admin to `/portal/mfa` to verify again, so they see a prompt, not empty pages.
+- **One admin for now (owner decision):** the owner enrols TOTP on **two devices** (phone + a backup
+  device). If both are lost, the owner recovers as Supabase project owner from the dashboard
+  (section 2, "Admin bootstrap and recovery"). Technicians may enable MFA but it is not required.
 
-### Sessions
+### Sessions (Supabase Free plan: limits enforced by the app and the database)
 - Access token (JWT) lifetime: 1 hour (Supabase default), refreshed by `@supabase/ssr` in the proxy.
-- Technicians stay signed in on their phone (refresh token) until they sign out, are deactivated or
-  the session limits below hit. Admins get the 12-hour MFA step-up above.
-- If the Supabase plan allows it (Pro): session time-box 30 days and inactivity timeout 7 days.
-  On the Free plan the same limits are enforced in the proxy from the JWT's session data.
+- Technicians stay signed in on their phone (refresh token) until they sign out or are deactivated,
+  or until the limits below hit. Admins also get the 12-hour MFA step-up above.
+- **Time-box 30 days, inactivity 7 days.** Measured from the `auth.sessions` row (when the session
+  was created and last refreshed), not from the token's issue time, because every refresh issues a new
+  token. Enforced in two places:
+  - in the database, through `private.session_ok()`, so it applies to every query;
+  - in the proxy, which signs the user out and redirects to login.
+  If we move to Pro, we also turn on Supabase's own time-box and inactivity settings with the same values.
 - **Deactivation** sets `profiles.active = false` (RLS shuts all data off at once) **and** bans the
   user through the admin API, which revokes their refresh tokens.
 - Server code authorizes with `supabase.auth.getUser()` / `getClaims()` (verified), never with
@@ -263,6 +354,7 @@ sees it (the technician and the admins).
 | `NEXT_PUBLIC_SUPABASE_URL` | `.env.local`, Vercel | yes (safe) |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env.local`, Vercel | yes (safe: RLS protects the data) |
 | `SUPABASE_SECRET_KEY` | `.env.local`, Vercel (Production and Preview, each with its own project's key), **marked Sensitive** | **never** |
+| `CRON_SECRET` | Vercel Production only (keep-alive job, section 8), **marked Sensitive** | **never** |
 
 - No secrets in the repo. `.env*` is already in `.gitignore`. Add `.env.example` with the **names only**
   (and a `!.env.example` line in `.gitignore`).
@@ -342,19 +434,19 @@ Each step is one branch, small commits, a Vercel preview, then `/codex:adversari
 | 0 | **Owner setup** (section 8): staging project, env vars in Vercel Preview | Vercel shows the three variables for Preview |
 | 1 | **Route-group split**: move the site into `app/(site)/`, no visual change | Every public URL, redirect, `sitemap.xml`, `robots.txt`, OG image, favicon and 404 look exactly as before; same Lighthouse score and First Load JS |
 | 2 | **Portal shell**: `app/(portal)/layout.tsx`, `tokens.css`, a static `/portal/login` page, `proxy.ts` with the matcher, headers, ESLint boundary rule | `curl -I /portal/login` shows `X-Robots-Tag`; the page source has `noindex`; public chunks have no Supabase; `npm run lint` fails on a test import across the boundary |
-| 3 | **Database**: `supabase/migrations/0001_portal.sql` (enums, tables, triggers, helpers, RLS, check-in functions, services seed) + pgTAP tests | `supabase test db` passes locally; migration applied to staging; Security Advisor shows no RLS warnings |
+| 3 | **Database**: `supabase/migrations/0001_portal.sql` (enums, tables, triggers, helpers, RLS, RPCs, bootstrap function, audit trigger with location stripped, 90-day `pg_cron` purge, services seed) + pgTAP tests | `supabase test db` passes locally; migration applied to staging; Security Advisor shows no RLS warnings |
 | 4 | **Auth**: login (magic link + password), `/auth/confirm`, set password, sign out, session refresh in the proxy | On the preview: a staging user signs in both ways on a phone; a signed-out visit to `/portal` redirects to login |
 | 5 | **MFA**: enrol, verify, aal2 gate, 12-hour step-up | A staging admin cannot pass `/portal/mfa` without a code; with an `aal1` session, admin data comes back empty |
 | 6 | **Team**: list, invite, edit, deactivate/reactivate | Invite a test email → it receives the email → sets a password; deactivating it kills its session on the phone |
-| 7 | **Projects**: clients, projects, services, assignment, notes log | A technician sees only assigned projects and no internal notes; the admin sees all |
+| 7 | **Projects**: clients, projects, services, assignment, notes log | A technician sees only assigned projects, and no admin notes even through a direct Data API call; ending an assignment removes access but keeps their hours; the admin sees all |
 | 8 | **Calendar**: visits, week/month views, reschedule (sheet on mobile, drag on desktop) | Reschedule on a phone; the technician's calendar updates; overlapping visits show a warning |
 | 9 | **Check-in/out + Today**: RPC functions, location prompt, timer, 12-hour warning | Check in with location allowed, then denied; a second check-in is refused; times come from the server |
 | 10 | **Hours report + CSV** | Totals match a hand-made sum for a test week; the CSV opens in Excel/Sheets; a technician's CSV holds only their own rows |
 | 11 | **PWA**: manifest, icons, service worker, offline page | Install on Android and iOS; airplane mode shows the offline page; public pages are not under the service worker (DevTools → Application) |
-| 12 | **Hardening**: CSP, `audit_log` review screen, location retention job, `/security-review` | No CSP errors in the console; the security review is clean |
+| 12 | **Hardening**: CSP, `audit_log` review screen, keep-alive cron (section 8), `/security-review` | No CSP errors in the console; the security review is clean; the keep-alive job shows a daily 200 in the Vercel logs |
 
 Production goes live after step 12: run the same migration on the production project, set the
-Production env vars, invite the real staff.
+Production env vars, run `bootstrap_admin` for the owner, then invite the technicians.
 
 ---
 
@@ -363,8 +455,12 @@ Production env vars, invite the real staff.
 Do these in the dashboards. **Never paste keys or passwords into chat.** Keys go straight from the
 Supabase dashboard into Vercel and into your own `.env.local`.
 
-1. **Create two projects**: `hsi-portal-staging` and `hsi-portal-prod`, region US East. Save each database
-   password in your password manager.
+0. **Protect the accounts that are the root of trust.** Turn on MFA for your Supabase account, your
+   Vercel account and your GitHub account. As the only admin, your Supabase account is also the
+   recovery path for the portal (section 2).
+1. **Create two projects** on the **Free plan**: `hsi-portal-staging` and `hsi-portal-prod`, region US
+   East. Free allows two active projects per organization, so these use up that limit. Save each
+   database password in your password manager.
 2. **Auth → Sign In / Providers → Email:** enabled, "Confirm email" on.
    **Turn off "Allow new users to sign up"** (invite-only).
 3. **Auth → URL Configuration**
@@ -378,10 +474,10 @@ Supabase dashboard into Vercel and into your own `.env.local`.
 5. **Auth → SMTP:** set up custom SMTP (the built-in sender is rate-limited and only for testing).
    You can use the same provider as the contact form. Type the credentials in the dashboard only.
 6. **Auth → Multi-Factor:** TOTP enabled (on by default).
-7. **Auth → Sessions** (Pro plan only): time-box 30 days, inactivity timeout 7 days. On Free, skip
-   this, since the app enforces it.
-8. **Auth → Attack Protection:** enable leaked-password protection (Pro) and, if you want, CAPTCHA
-   (Cloudflare Turnstile) for login.
+7. **Auth → Sessions:** skip this on Free (it is a Pro setting). The app and the database enforce the
+   30-day and 7-day limits (section 4).
+8. **Auth → Attack Protection:** CAPTCHA (Cloudflare Turnstile) for login if you want it.
+   Leaked-password protection is Pro-only, so skip it for now.
 9. **API keys:** in Project Settings → API Keys, copy the **publishable** and **secret** keys and paste them
    directly into:
    - Vercel → Project → Settings → Environment Variables: the staging values scoped to **Preview**
@@ -390,23 +486,63 @@ Supabase dashboard into Vercel and into your own `.env.local`.
    - Your local `.env.local` (staging values). It is already gitignored.
 10. **Supabase CLI** on your machine: run `! npx supabase login` and `! npx supabase link --project-ref <staging-ref>` in this session
     yourself. The token stays in your keychain, and migrations can then be pushed without anyone handling keys.
-11. **First admin** (after step 3's migration is applied): Auth → Users → "Invite user" with your email,
-    accept it, then in the SQL Editor run
-    `update public.profiles set role = 'admin' where email = '<your email>';`
-    Then sign in and enrol TOTP on two devices. Repeat for a second admin.
+11. **First admin** (after step 3's migration is applied): Auth → Users → "Invite user" with your email
+    and accept it. Then, in the SQL Editor, run `select private.bootstrap_admin('<your email>');`.
+    It works only while no admin exists. Sign in and enrol TOTP on **two devices**.
 12. **Vercel → Deployment Protection:** keep Vercel Authentication on for previews.
-13. **Backups:** daily backups come with Pro. On Free, plan a weekly `pg_dump` export.
+13. **Free-plan project pausing.** Supabase pauses a Free project after **7 days without activity**. A
+    paused project returns errors until you restore it from the dashboard, which takes a few minutes.
+    After a long pause, restoring from the dashboard may no longer be possible, so check the current
+    policy in the Supabase docs when you set it up.
+    - **Production:** daily staff use normally keeps it awake, but a slow holiday week would not. In
+      step 12 we add a **Vercel Cron job (once a day, allowed on Hobby)** that calls a
+      `/portal/api/keepalive` route. The route checks a `CRON_SECRET` header (an env var you set in
+      Vercel yourself) and runs one tiny read through a `ping()` RPC, so the project always has activity.
+      The route returns nothing else and is `noindex`.
+    - **Staging:** no keep-alive. If it pauses, restore it from the dashboard before testing a preview.
+    - Move production to Pro (about $25/month) when the portal becomes business-critical, at the
+      latest when payroll depends on it (section 10). Pro does not pause, and it adds daily backups,
+      session settings and leaked-password protection.
+14. **Weekly backup (Free has no backups).** Once a week, run on your own machine
+    `npx supabase db dump --linked -f <backup folder>/hsi-portal-<date>-schema.sql` and the same command with
+    `--data-only` into a second file. Keep the files **outside the repo**, on an encrypted drive or
+    password-manager vault. They contain client contacts and staff data. Link to the production project for
+    this (`npx supabase link --project-ref <prod-ref>`), then back to staging. Once, restore a dump into
+    staging to prove that it works. A `scripts/backup-portal.ps1` wrapper can come in step 12. It must
+    never write inside the repo.
 
 ---
 
-## 9. Open questions (product decisions for the owner)
+## 9. Owner decisions (2026-12-14)
 
-1. Can technicians **reschedule** their own visits, or only ask the admin? This plan says admin only in
-   phase 1.
-2. Can technicians change project **status** (to In progress or Completed)? This plan says yes,
-   limited to those two values.
-3. How long do we keep stored **locations**? Proposal: 90 days, then a nightly job sets
-   lat/lng to null (the times stay).
-4. Should technicians see the client's **phone and email**? This plan says yes, for assigned projects only.
-5. Is the Supabase project on **Free or Pro**? This changes the session and backup items above.
-6. Should **overtime or breaks** be in the hours report? Phase 1 counts raw check-in to check-out time.
+| # | Topic | Decision | Where it lands |
+|---|---|---|---|
+| 1 | Rescheduling | **Admin only** in phase 1. Technicians see their calendar read-only | `visits` RLS, `/portal/calendar` |
+| 2 | Project status | Technicians can set **only `in_progress` or `completed`** | `set_project_status` RPC, project screen |
+| 3 | Location retention | **90 days**, then nulled by a nightly job | `pg_cron` purge; location kept out of `audit_log` |
+| 4 | Client contact details | Technicians see phone and email **only on current assignments** | `clients` RLS; admin notes in `client_admin_notes` |
+| 5 | Supabase plan | **Free** to start. App- and database-enforced session limits, a production keep-alive, a weekly `pg_dump` | Sections 4 and 8 |
+| 6 | Hours | **Raw check-in to check-out**, no breaks or overtime in phase 1 | `hours_report`; payroll in "Later" |
+| 7 | Admins | **One admin** (the owner), TOTP on two devices, recovery as Supabase project owner | Sections 2, 4 and 8 |
+
+Review round 1 (Codex adversarial review, 2026-12-14) was applied to this version: admin-only data moved
+to separate tables, MFA freshness and session limits enforced in the database, assignments end
+instead of being deleted, location kept out of the audit log, `check_out` requires an active account,
+and a first-admin bootstrap function.
+
+---
+
+## 10. Later (not phase 1)
+
+- **Payroll, when employees are hired.** Raw hours are fine while technicians are contractors or the
+  owner. Before anyone is on payroll, add:
+  - breaks (unpaid meal periods) and overtime rules (federal FLSA weekly overtime over 40 hours, plus any New
+    Jersey rules), and rounding rules, if any;
+  - an approved/locked state per pay week, so corrections after approval are visible;
+  - an export in the payroll provider's format;
+  - a check of how long time records must be kept.
+  Confirm the legal details with an accountant or payroll provider, not from this plan.
+- Technicians proposing a reschedule (a request the admin approves).
+- An offline check-in queue in the service worker.
+- A second admin, once there is someone to trust with it. That person also enrols TOTP on two devices.
+- Moving production to Supabase Pro (section 8, item 13).
