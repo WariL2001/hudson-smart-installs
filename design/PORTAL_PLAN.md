@@ -383,8 +383,14 @@ sees it (the technician and the admins).
    change** (route groups do not appear in the URL). The portal gets its own root layout,
    `app/(portal)/layout.tsx`, with its own `<html>`/`<body>`, fonts and CSS, and no GA, Lenis, GSAP,
    navbar or footer.
-   - `robots.ts`, `sitemap.ts` and `api/contact` stay at the `app/` root. `opengraph-image.tsx` and
-     `icon.png` move with the site (check after the move that they still resolve).
+   - `robots.ts`, `sitemap.ts`, `api/contact`, `opengraph-image.tsx` and `icon.png` stay at the `app/`
+     root. (Step 1 finding: inside a route group, Next 16 adds a hash to metadata routes, e.g.
+     `/icon-12o0cb.png`, so `/icon.png` and `/opengraph-image` would 404.) Side effect: the home page's
+     `og:image` no longer carries the file-based `?<hash>` and `og:image:type`, and now matches every
+     other page (`/opengraph-image`, 1200×630). The portal layout sets its own icons.
+   - With no `app/layout.tsx`, unknown URLs render `app/global-not-found.tsx`
+     (`experimental.globalNotFound`). It wraps Next's default 404 in the site's document
+     (`app/components/SiteDocument.tsx`, shared with `app/(site)/layout.tsx`), so the 404 page is unchanged.
    - A move between two root layouts is a full page load, which is fine because nothing links
      between them.
    - A shared `app/styles/tokens.css` (the `@theme` color and font tokens) is imported by both
