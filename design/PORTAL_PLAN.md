@@ -557,15 +557,21 @@ Supabase dashboard into Vercel and into your own `.env.local`.
    East. Free allows two active projects per organization, so these use up that limit. Save each
    database password in your password manager.
 2. **Auth → Sign In / Providers → Email:** enabled, "Confirm email" on.
-   **Turn off "Allow new users to sign up"** (invite-only).
+   **Turn off "Allow new users to sign up"** (invite-only). Minimum password length: **12**.
 3. **Auth → URL Configuration**
    - Site URL: staging `http://localhost:3000/portal`, production `https://www.hudsonsmartinstalls.com/portal`.
-   - Redirect URLs: on **staging** add `http://localhost:3000/portal/**` and your Vercel preview pattern
-     (`https://*-<your-vercel-team>.vercel.app/portal/**`). On **production** add only
-     `https://www.hudsonsmartinstalls.com/portal/**`.
+   - Redirect URLs: the app sends `<its own origin>/portal` as the redirect, so add each base both exactly
+     and with `/**`. On **staging**: `http://localhost:3000/portal`, `http://localhost:3000/portal/**`,
+     `https://*-<your-vercel-team>.vercel.app/portal` and `https://*-<your-vercel-team>.vercel.app/portal/**`.
+     On **production** only `https://www.hudsonsmartinstalls.com/portal` and
+     `https://www.hudsonsmartinstalls.com/portal/**`. A redirect that is not on the list falls back to the
+     Site URL, so a forged Host header cannot send sign-in links to another domain.
+   - Locally, open the portal at `http://localhost:3000`, not `127.0.0.1`: Next rewrites loopback hosts to
+     `localhost` in proxy redirects, and the session cookie is bound to the host.
 4. **Auth → Email Templates** (both projects): change the Magic Link, Invite and Reset Password links to
-   `{{ .RedirectTo }}/auth/confirm?token_hash={{ .TokenHash }}&type=<magiclink|invite|recovery>`.
-   The exact text will be in the step 4 pull request.
+   `{{ .RedirectTo }}/auth/confirm?token_hash={{ .TokenHash }}&type=<email|invite|recovery>` (`email` for
+   the magic link; the confirm route also accepts the older `magiclink`). The full text of the three
+   templates is in `supabase/templates/` (the local stack uses the same files).
 5. **Auth → SMTP:** set up custom SMTP (the built-in sender is rate-limited and only for testing).
    You can use the same provider as the contact form. Type the credentials in the dashboard only.
 6. **Auth → Multi-Factor:** TOTP enabled (on by default).
