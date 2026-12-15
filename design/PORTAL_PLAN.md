@@ -129,7 +129,7 @@ Notes are append-only (no update or delete for technicians), so the log stays tr
 |---|---|---|
 | `id` | uuid PK | |
 | `project_id`, `technician_id` | uuid | composite FK → `project_members` |
-| `visit_id` | uuid → visits, nullable | linked when the check-in matches a visit of that day |
+| `visit_id` | uuid, nullable | linked when the check-in matches a visit of that day. **Composite FK `(visit_id, project_id, technician_id)` → `visits`**, so an entry can only point at a visit of the same technician and project (review round 4). A visit with linked entries cannot change technician or project: the admin cancels it and creates a new visit |
 | `check_in_at` | timestamptz not null | **set by the server (`now()`)**, never by the client |
 | `check_out_at` | timestamptz null | null = still checked in. Check `check_out_at > check_in_at` |
 | `check_in_lat`, `check_in_lng`, `check_in_accuracy_m` | numeric, nullable | only if the user allowed location at that moment |
@@ -188,10 +188,12 @@ projects 1─* project_notes
 
 ### Helper functions (`private` schema, `security definer`, `stable`, `search_path = ''`)
 - `private.session_ok()`: the JWT's `session_id` still exists in `auth.sessions`; that session was
-  created less than **30 days** ago, and it was last refreshed less than **7 days** ago. This is how
-  the session limits apply on the Free plan, **in the database**, so a direct Data API call with an
-  old token fails too, not only the portal pages. Check the `auth.sessions` column names
-  (`created_at`, `refreshed_at`/`updated_at`) against the live schema in step 3.
+  created less than **30 days** ago, and it was last refreshed less than **7 days** ago. This applies
+  the 30-day limit on the Free plan **in the database**, so a direct Data API call with an old token
+  fails too, not only the portal pages. The 7-day check is **not a guarantee** on Free: it only stops
+  a token that was not refreshed. A client back after 8 idle days can refresh first (Free has no Auth
+  inactivity timeout), which moves `refreshed_at`, and is then let in again. See "Sessions"
+  (section 4). Column names checked against the live `auth.sessions` schema in step 3.
 - `private.is_active()`: `session_ok()` and the caller has a profile with `active = true`.
 - `private.is_admin()`: `is_active()`, `role = 'admin'`, `auth.jwt()->>'aal' = 'aal2'`, **and** a
   `totp` entry in the JWT's `amr` claim with a timestamp less than **12 hours** old.
@@ -308,7 +310,8 @@ these callers:
 - technician A (current assignment) and technician B (no assignment);
 - technician C (assignment ended);
 - an inactive technician;
-- a session older than 30 days, or idle for more than 7 days;
+- a session older than 30 days, or a token not refreshed for more than 7 days (this does not cover a
+  client that refreshes after the idle period: see section 4, "Sessions");
 - `anon`.
 
 The key cases:
@@ -415,14 +418,22 @@ sees it (the technician and the admins).
 - Access token (JWT) lifetime: 1 hour (Supabase default), refreshed by `@supabase/ssr` in the proxy.
 - Technicians stay signed in on their phone (refresh token) until they sign out or are deactivated,
   or until the limits below hit. Admins also get the 12-hour MFA step-up above.
-- **Time-box 30 days, inactivity 7 days.** Measured from the `auth.sessions` row (when the session
-  was created and last refreshed), not from the token's issue time, because every refresh issues a new
-  token. Enforced in two places:
+- **What the Free plan guarantees: the 30-day time-box only.** It is measured from the
+  `auth.sessions` row (when the session was created), not from the token's issue time, because every
+  refresh issues a new token. Enforced in two places:
   - in the database, through `private.session_ok()`, so it applies to every query;
   - in the proxy, which signs the user out and redirects to login.
-  If we move to Pro, we also turn on Supabase's own time-box and inactivity settings with the same values.
-- **Deactivation** sets `profiles.active = false` (RLS shuts all data off at once) **and** bans the
-  user through the admin API, which revokes their refresh tokens.
+- **The 7-day inactivity timeout is not guaranteed on Free** (review round 4 of step 3). The database
+  and the proxy refuse a token that was not refreshed for 7 days, but on Free, Supabase Auth has no
+  inactivity timeout: a client returning after 8 idle days can refresh its session first, which
+  moves `refreshed_at`, and the database cannot tell that apart from steady use. A real inactivity
+  timeout needs Supabase **Pro**'s native setting (Auth → Sessions → inactivity timeout, 7 days),
+  together with its time-box (30 days). No workaround is built for Free. This is in "Later"
+  (section 10): **move to Pro before onboarding employees.**
+- **Lost or stolen phone: deactivate, don't wait for a timeout.** Deactivation is the immediate
+  protection, on Free and on Pro: it sets `profiles.active = false` (RLS shuts all data off at once)
+  **and** bans the user through the admin API, which revokes their refresh tokens. Reactivate after
+  the technician signs in on a new device.
 - Server code authorizes with `supabase.auth.getUser()` / `getClaims()` (verified), never with
   `getSession()` alone.
 
@@ -558,8 +569,9 @@ Supabase dashboard into Vercel and into your own `.env.local`.
 5. **Auth → SMTP:** set up custom SMTP (the built-in sender is rate-limited and only for testing).
    You can use the same provider as the contact form. Type the credentials in the dashboard only.
 6. **Auth → Multi-Factor:** TOTP enabled (on by default).
-7. **Auth → Sessions:** skip this on Free (it is a Pro setting). The app and the database enforce the
-   30-day and 7-day limits (section 4).
+7. **Auth → Sessions:** a Pro setting, so skip it on Free. On Free, the app and the database enforce
+   only the 30-day limit; the 7-day inactivity timeout is not guaranteed (section 4). On Pro, set the
+   time-box to 30 days and the inactivity timeout to 7 days here.
 8. **Auth → Attack Protection:** CAPTCHA (Cloudflare Turnstile) for login if you want it.
    Leaked-password protection is Pro-only, so skip it for now.
 9. **API keys:** in Project Settings → API Keys, copy the **publishable** and **secret** keys and paste them
@@ -605,7 +617,7 @@ Supabase dashboard into Vercel and into your own `.env.local`.
 | 2 | Project status | Technicians can set **only `in_progress` or `completed`** | `set_project_status` RPC, project screen |
 | 3 | Location retention | **90 days**, then nulled by a nightly job | `pg_cron` purge; location kept out of `audit_log` |
 | 4 | Client contact details | Technicians see phone and email **only on current assignments** | `clients` RLS; admin notes in `client_admin_notes` |
-| 5 | Supabase plan | **Free** to start. App- and database-enforced session limits, a production keep-alive, a weekly `pg_dump` | Sections 4 and 8 |
+| 5 | Supabase plan | **Free** to start. The 30-day session limit is enforced by the app and the database; the 7-day inactivity timeout is **not guaranteed on Free** and needs Pro (move to Pro before onboarding employees). Lost phone: deactivate. A production keep-alive, a weekly `pg_dump` | Sections 4, 8 and 10 |
 | 6 | Hours | **Raw check-in to check-out**, no breaks or overtime in phase 1 | `hours_report`; payroll in "Later" |
 | 7 | Admins | **One admin** (the owner), TOTP on two devices, recovery as Supabase project owner | Sections 2, 4 and 8 |
 
@@ -624,6 +636,12 @@ Review round 3 (2026-12-14), applied in `supabase/migrations/0003_portal_fixes.s
 decisions: admin corrections can only produce closed entries; `check_out` takes the entry id and is
 idempotent; visits are cancelled, never deleted.
 
+Review round 4 (2026-12-14), the last for step 3: `supabase/migrations/0004_portal_visit_links.sql`
+links time entries to visits with a composite key (same technician and project) and refuses moving a
+visit that has time entries (`07_visit_links.test.sql`). Staging had no mismatched rows before it was
+applied. The 7-day inactivity finding is deferred and documented instead (section 4, "Sessions", and
+section 10): Free guarantees only the 30-day limit.
+
 ---
 
 ## 10. Later (not phase 1)
@@ -640,3 +658,6 @@ idempotent; visits are cancelled, never deleted.
 - An offline check-in queue in the service worker.
 - A second admin, once there is someone to trust with it. That person also enrols TOTP on two devices.
 - Moving production to Supabase Pro (section 8, item 13).
+- **Move to Pro before onboarding employees**, and turn on Auth → Sessions there: inactivity timeout
+  7 days, time-box 30 days. Until then only the 30-day limit is guaranteed (section 4, "Sessions"),
+  and a lost phone is handled by deactivation (ban + `active = false`).
