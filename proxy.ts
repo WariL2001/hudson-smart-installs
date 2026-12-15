@@ -1,4 +1,5 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { supabaseConfigured } from "./app/(portal)/portal/_lib/supabase/env";
 import { sessionWithinTimeBox, updateSession } from "./app/(portal)/portal/_lib/supabase/proxy";
 
 /**
@@ -13,7 +14,48 @@ import { sessionWithinTimeBox, updateSession } from "./app/(portal)/portal/_lib/
  */
 const PUBLIC_PATHS = new Set(["/portal/login", "/portal/auth/confirm"]);
 
+// Shown on every portal URL (pages, the confirm route, form posts) when the deployment has no Supabase
+// settings yet, e.g. production merged before its env vars were added: a clear 503 instead of a crash.
+// Self-contained HTML, so it needs nothing else from the app. Public pages never reach the proxy.
+const NOT_CONFIGURED_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Portal not configured · HSI Portal</title>
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 20px; box-sizing: border-box;
+         background: #0A1622; color: #EEF4F8; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 26rem; border: 1px solid #24445E; border-radius: 16px; padding: 24px; background: #0E1E2D; }
+  h1 { margin: 0 0 8px; font-size: 1.5rem; }
+  p { margin: 0; color: #A9BCCB; }
+  a { color: #FF7A00; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Portal not configured</h1>
+  <p>The staff portal is not available on this deployment yet. Please try again later.</p>
+  <p style="margin-top:12px"><a href="/">Go to the Hudson Smart Installs website</a></p>
+</main>
+</body>
+</html>`;
+
 export async function proxy(request: NextRequest) {
+  if (!supabaseConfigured()) {
+    console.error("[portal] NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are not set: answering 503.");
+    return new NextResponse(NOT_CONFIGURED_HTML, {
+      status: 503,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "private, no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "retry-after": "3600",
+      },
+    });
+  }
+
   const session = await updateSession(request);
   const path = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
 
