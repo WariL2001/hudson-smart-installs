@@ -1,5 +1,32 @@
 # Operations portal plan (`/portal`)
 
+## Where we left off (2026-12-15)
+
+**Step 4 (auth) is done and pushed on branch `portal-4-auth`. Not merged.**
+
+- Preview: https://hudson-smart-installs-9a44-m4sni22p1-waril2001s-projects.vercel.app (Vercel SSO-protected).
+- Verified locally against the local Supabase stack: 46/46 end-to-end checks covering magic link,
+  password, invite → set password, reset password, sign out, signed-out redirects and generic messages.
+  pgTAP 362/362, the Auth smoke test and lint also pass. Public pages ship no Supabase code. Turbopack
+  regrouped the same modules into one more file, so First Load JS is +0.2 KB gzip on each public page.
+- **The preview answers 503 "Portal not configured" on /portal** (it answered 500 before that fallback was
+  added). Pending: in Vercel, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  (staging values) for **Preview**, then **redeploy**. Both are inlined at build time, so a redeploy is required.
+  Production needs its own values before /portal works there. Until then it shows the same 503 page,
+  never a crash.
+- **Staging dashboard tasks (owner):**
+  - Auth → URL Configuration → Redirect URLs, add 4 entries: `http://localhost:3000/portal`,
+    `http://localhost:3000/portal/**`, `https://*-waril2001s-projects.vercel.app/portal`,
+    `https://*-waril2001s-projects.vercel.app/portal/**`. Site URL: `http://localhost:3000/portal`.
+  - Auth → Email provider: minimum password length **12**.
+  - Auth → Email Templates: Magic Link, Invite user, Reset Password. Paste the text of
+    `supabase/templates/magic_link.html`, `invite.html` and `recovery.html`. Subjects: "Your HSI Portal
+    sign-in link", "You're invited to the HSI Portal", "Reset your HSI Portal password".
+- **Next action:** `/codex:adversarial-review --base main` on `portal-4-auth`, fix per the triage rule,
+  then merge (`--no-ff`) when the owner says so. After that, step 5 (MFA for admins).
+
+---
+
 Rules: `AGENTS.md`. Branch for this plan: `portal-plan`. No code in this branch, only this document.
 
 An internal tool for Hudson Smart Installs staff: projects, schedule, check-in/check-out and hours.
