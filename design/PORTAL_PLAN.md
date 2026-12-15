@@ -161,6 +161,10 @@ six location columns to null on entries whose `check_in_at` is older than 90 day
   row per closed entry plus totals per technician, project and ISO week, computed in
   `America/New_York`. An entry is counted on its check-in day. Open entries are listed apart,
   flagged "not checked out", and are not summed.
+  Every row carries `seconds` (exact elapsed time) and `hours` (`round(seconds / 3600, 2)`, computed
+  once from that row's own seconds). Totals sum raw seconds, never rounded entry hours: six
+  10-minute entries total exactly 1.00 h, not 1.02 h. The UI shows the totals the function returns
+  and never adds up the `hours` column itself. (Review round 2.)
 - **Phase 1 counts raw check-in to check-out time.** No breaks, overtime or rounding (owner decision).
   See "Later" (section 10).
 - Entries open for more than 12 hours show a "forgot to check out?" warning to the technician and
@@ -219,13 +223,17 @@ Nothing is granted to `anon`. Every policy below targets the `authenticated` rol
 | `project_members` | all | select own rows (`technician_id = auth.uid()`), current and ended |
 | `visits` | all (only admins reschedule in phase 1, owner decision) | select where `technician_id = auth.uid()` and `is_member(project_id)`. No insert, update or delete |
 | `project_notes` | all | select where `is_member(project_id)`; insert where `is_member(project_id)` and `author_id = auth.uid()`. No update/delete |
-| `time_entries` | all (corrections require `edit_reason`, logged in `audit_log`) | select where `technician_id = auth.uid()` and `is_active()`. **No direct insert/update**: only through the functions below |
+| `time_entries` | select, insert, update (corrections require `edit_reason`, logged in `audit_log`). **No direct delete**: `void_time_entry` below | select where `technician_id = auth.uid()` and `is_active()`. **No direct insert/update/delete**: only through the functions below |
 | `audit_log` | select | none |
 
 ### Technician RPCs (`security definer`, called through `supabase.rpc`, execute granted to `authenticated` only)
 - `check_in(project_id, lat?, lng?, accuracy_m?)`: requires `is_member(project_id)`, inserts with
   `technician_id = auth.uid()` and `check_in_at = now()`, links today's visit if there is one, and
-  fails if the caller already has an open entry.
+  fails if the caller already has an open entry. It locks the current `project_members` row
+  (`for update`) until it commits, and scheduling a visit locks it `for share`. Ending an assignment
+  updates that row, so it waits for an in-flight check-in (then refuses: open entry) or new visit (then
+  cancels it), and a check-in or visit that arrives while an assignment is being ended waits, then
+  fails. (Review round 2.)
 - `check_out(lat?, lng?, accuracy_m?)`: **requires `is_active()`** and then closes the caller's
   open entry with `now()`. A deactivated technician, or one whose session is past its limits, cannot
   change their hours. Their open entry stays open, shows up in the admin's alerts, and the admin
@@ -234,6 +242,13 @@ Nothing is granted to `anon`. Every policy below targets the `authenticated` rol
   `in_progress` or `completed` (owner decision). It changes nothing else, and the change is audited.
 
 Technicians cannot pick or edit times, and cannot touch anyone else's entries.
+
+### Admin RPC
+- `void_time_entry(entry_id, reason)`: requires `is_admin()` and a non-blank reason. It deletes the
+  entry and `audit_log` keeps the old row (without locations), the admin as actor and
+  `new = {"void_reason": ...}`. Nobody can delete a time entry directly: `authenticated` has no delete
+  privilege, and a `before delete` trigger refuses any delete without the reason, for `service_role`
+  and the SQL Editor too. (Review round 2.)
 
 ### Why two read functions are security definer (decided in step 3)
 `hours_report` and `project_team` only read, yet they are `security definer`, not invoker. An early
@@ -255,9 +270,10 @@ invoker, and it shows no technician gets another technician's hours, totals or t
 argument.
 
 Security Advisor on staging (step 3) warns "authenticated_security_definer_function_executable" for
-all five public RPCs. Accepted as intentional: `check_in`, `check_out` and `set_project_status` are
-the controlled write paths (owner decision), and `hours_report` and `project_team` for the reason
-above.
+every public RPC. Accepted as intentional (owner decision): `check_in`, `check_out` and
+`set_project_status` are the controlled write paths, and `hours_report` and `project_team` stay
+definer for the reason above. `void_time_entry` (review round 2), the admin-only controlled delete
+checked by `is_admin()` inside, raises the same warning: proposed as intentional, owner to confirm.
 
 ### Admin bootstrap and recovery
 - `private.bootstrap_admin(email)`: `execute` is revoked from everyone except the database owner
@@ -294,6 +310,26 @@ The key cases:
 - No location value appears in `audit_log` after a check-in, an admin edit or the 90-day purge.
 - `bootstrap_admin` works on a fresh database, fails once an admin exists, and cannot be executed by
   `authenticated`.
+- Review round 2:
+  - two real sessions (dblink, `05_concurrency.test.sql`): an assignment ended during a check-in or a
+    visit insert never leaves an open entry or a scheduled visit on the ended assignment, in both
+    orders;
+  - fractional entries: technician, project and weekly totals come from raw seconds;
+  - direct deletes of time entries are refused for every role; `void_time_entry` needs a reason, and
+    `audit_log` keeps it.
+
+Run with `npm run test:db` (`supabase test db`) after `npx supabase db reset`.
+
+**Auth smoke test** (`npm run test:portal-auth`, `scripts/portal-auth-smoke.mjs`, local stack only):
+public sign-up is rejected; an invited user accepts the invite, sets a password and is bootstrapped
+to admin; password sign-in is `aal1` and gets no admin data; TOTP enrol, challenge and verify give
+`aal2` with a fresh `totp` amr entry and `session_id`; admin data then comes back through the Data
+API; a wrong code is refused. The local Auth settings in `supabase/config.jsonc` match staging and
+production: sign-ups off, "Confirm email" on, TOTP enrol and verify on.
+
+Local stack note: `supabase link` caches the hosted service versions in `supabase/.temp`. If
+`supabase start` then fails to pull a PostgREST image tag that is not published, delete
+`supabase/.temp/rest-version` (the link itself stays) and start again.
 
 ---
 
@@ -559,6 +595,12 @@ Review round 1 (Codex adversarial review, 2026-12-14) was applied to this versio
 to separate tables, MFA freshness and session limits enforced in the database, assignments end
 instead of being deleted, location kept out of the audit log, `check_out` requires an active account,
 and a first-admin bootstrap function.
+
+Review round 2 (Codex adversarial review of step 3, 2026-12-14), applied in
+`supabase/migrations/0002_portal_fixes.sql` (0001 was already on staging): `check_in` and visit
+scheduling lock the assignment row, `hours_report` totals come from raw seconds, time entries are
+voided with a reason instead of deleted, and the local Auth config matches the hosted projects
+(sign-ups off, TOTP on) with an Auth smoke test.
 
 ---
 
