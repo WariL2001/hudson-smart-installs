@@ -2,29 +2,10 @@
 @import "leaflet/dist/leaflet.css";
 @import "lenis/dist/lenis.css";
 
-/* ===== Brand tokens (Tailwind v4) ===== */
-@theme {
-  --color-brand-navy:   #0B1C2B;
-  --color-brand-orange: #FF7A00;
-  --color-brand-orange-soft: #FFA352; /* small orange text over photos/video (hero eyebrow): 4.5:1 with the scrim */
-  --color-brand-cream:  #F6F1E9;
-  --color-brand-mist:   #E7EEF2;
-  --color-brand-slate:  #1A3B4F;
-  --color-ink-900: #0B1520;
-  --color-ink-700: #273646;
-  --color-ink-500: #536474;
-
-  /* Night palette for the motion redesign (design/prototype.html). */
-  --color-night-ink:   #0A1622; /* page background; also CTA text on brand orange (6.98:1) */
-  --color-night-band:  #0E1E2D;
-  --color-night-panel: #132A3D;
-  --color-night-line:  #24445E;
-  --color-night-text:  #EEF4F8;
-  --color-night-muted: #A9BCCB;
-  --color-signal:      #5FD4FF; /* cables, camera cones, data */
-  --color-lamp:        #FFCF6B; /* warm window light */
-  --color-alert:       #FF4F6D; /* blind spots; kept away from the brand orange */
-}
+/* ===== Brand tokens (Tailwind v4): app/styles/tokens.css ===== */
+@import "./styles/tokens.css";
+/* The portal has its own CSS (app/(portal)/portal.css); keep its classes out of the public bundle. */
+@source not "./(portal)";
 
 /* ===== Base ===== */
 /* Keep anchor targets clear of the sticky header (--header-h is measured by SmoothScroll). */
