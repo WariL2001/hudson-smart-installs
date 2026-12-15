@@ -1,17 +1,22 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 type Mode = "link" | "password";
 
 /**
  * Sign-in form: "Email me a link" by default, "Use password" as a switch.
  * Step 2 (portal shell): UI only, nothing is sent. Step 4 replaces onSubmit with server actions.
+ * Until then nothing can leave the page, even without JavaScript: the inputs have no name (nothing
+ * to serialize), the form posts (never a GET with the email in the URL), and the submit button stays
+ * disabled until hydration (a disabled default button also blocks submitting with Enter).
  * Messages stay generic so the form never reveals whether an email has an account.
  */
 export default function LoginForm() {
   const [mode, setMode] = useState<Mode>("link");
   const [notice, setNotice] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const emailId = useId();
   const passwordId = useId();
 
@@ -20,6 +25,7 @@ export default function LoginForm() {
 
   return (
     <form
+      method="post"
       className="mt-6 grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -30,7 +36,7 @@ export default function LoginForm() {
         <label htmlFor={emailId} className="text-sm font-semibold">
           Email
         </label>
-        <input id={emailId} name="email" type="email" required autoComplete="username" inputMode="email" className={field} />
+        <input id={emailId} type="email" required autoComplete="username" inputMode="email" className={field} />
       </div>
 
       {mode === "password" && (
@@ -40,7 +46,6 @@ export default function LoginForm() {
           </label>
           <input
             id={passwordId}
-            name="password"
             type="password"
             required
             minLength={12}
@@ -52,7 +57,8 @@ export default function LoginForm() {
 
       <button
         type="submit"
-        className="mt-1 h-12 rounded-xl bg-brand-orange px-5 text-base font-bold text-night-ink transition-colors hover:bg-brand-orange-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+        disabled={!hydrated}
+        className="mt-1 h-12 rounded-xl bg-brand-orange px-5 disabled:cursor-wait text-base font-bold text-night-ink transition-colors hover:bg-brand-orange-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
       >
         {mode === "link" ? "Email me a link" : "Sign in"}
       </button>
