@@ -37,13 +37,20 @@ select tests.as_user('tech_a', 'aal1', null, 's_tech_a_idle');
 select throws_ok($$ select public.check_in(tests.id('project_1')) $$, '42501', null, 'idle session: cannot check in');
 reset role;
 
--- Even an admin cannot create a second open entry for the same technician.
+-- Admins cannot open entries at all (0003); the unique index still backs "one open entry" for any
+-- other writer (here a fixture insert as postgres).
 select tests.as_admin();
 select throws_ok(
   $$ insert into public.time_entries (project_id, technician_id, check_in_at, edit_reason)
      values (tests.id('project_1'), tests.id('tech_a'), now() - interval '1 hour', 'manual') $$,
-  '23505', null, 'one open entry per technician (unique index), even for an admin');
+  '23514', null, 'admin cannot insert an open entry');
 reset role;
+select set_config('portal.purge', 'on', true);
+select throws_ok(
+  $$ insert into public.time_entries (project_id, technician_id, check_in_at)
+     values (tests.id('project_1'), tests.id('tech_a'), now() - interval '1 hour') $$,
+  '23505', null, 'one open entry per technician (unique index) for any writer');
+select set_config('portal.purge', 'off', true);
 
 -- =====================================================================================================
 -- check_out
@@ -54,20 +61,29 @@ update public.time_entries set check_in_at = now() - interval '3 hours'
  where technician_id = tests.id('tech_a') and check_out_at is null;
 select set_config('portal.purge', 'off', true);
 
+create temp table open_a as
+  select id from public.time_entries where technician_id = tests.id('tech_a') and check_out_at is null;
+grant select on open_a to authenticated;
+
 select tests.as_user('tech_a', 'aal1', null, 's_tech_a_old');
-select throws_ok($$ select public.check_out() $$, '42501', null, 'session older than 30 days: cannot check out');
+select throws_ok($$ select public.check_out((select id from open_a)) $$, '42501', null, 'session older than 30 days: cannot check out');
 reset role;
 
+select tests.as_user('tech_b');
+select throws_ok($$ select public.check_out((select id from open_a)) $$, 'P0002', null, 'tech B cannot check out tech A''s entry');
+reset role;
+select is((select check_out_at from public.time_entries where id = (select id from open_a)), null::timestamptz, 'tech A''s entry is untouched by tech B');
+
 select tests.as_user('tech_a');
-select lives_ok($$ select public.check_out(40.718001, -74.043002, 9) $$, 'tech A: check out');
-select is((select check_out_at from public.time_entries where id = (select id from public.time_entries where check_in_at = now() - interval '3 hours')), now(), 'check_out_at is the server time');
+select lives_ok($$ select public.check_out((select id from open_a), 40.718001, -74.043002, 9) $$, 'tech A: check out');
+select is((select check_out_at from public.time_entries where id = (select id from open_a)), now(), 'check_out_at is the server time');
 select is((select count(*) from public.time_entries where check_out_at is null), 0::bigint, 'tech A: no open entry left');
-select throws_ok($$ select public.check_out() $$, 'P0002', null, 'tech A: check out without an open entry fails');
+select throws_ok($$ select public.check_out('00000000-0000-4000-f000-0000000000ee') $$, 'P0002', null, 'tech A: check out of an unknown entry fails');
 reset role;
 
 -- A deactivated technician cannot check out; the open entry stays for the admin.
 select tests.as_user('inactive');
-select throws_ok($$ select public.check_out() $$, '42501', null, 'inactive: check_out fails');
+select throws_ok($$ select public.check_out(tests.id('entry_inactive_open')) $$, '42501', null, 'inactive: check_out fails');
 reset role;
 select is((select check_out_at from public.time_entries where id = tests.id('entry_inactive_open')), null::timestamptz, 'inactive: the open entry is still open');
 

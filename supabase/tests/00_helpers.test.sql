@@ -188,6 +188,7 @@ as $$
     when 'p2' then '00000000-0000-4000-d000-0000000000c2'
     when 'p3' then '00000000-0000-4000-d000-0000000000c3'
     when 'p4' then '00000000-0000-4000-d000-0000000000c4'
+    when 'p5' then '00000000-0000-4000-d000-0000000000c5'
   end)::uuid;
 $$;
 
@@ -198,12 +199,15 @@ set search_path = ''
 as $$
 declare
   usr uuid[] := array[tests.rid('admin'), tests.rid('tech')];
-  proj uuid[] := array[tests.rid('p1'), tests.rid('p2'), tests.rid('p3'), tests.rid('p4')];
+  proj uuid[] := array[tests.rid('p1'), tests.rid('p2'), tests.rid('p3'), tests.rid('p4'), tests.rid('p5')];
 begin
   perform set_config('portal.void_reason', 'test cleanup', true);
   delete from public.time_entries where technician_id = any (usr);
   perform set_config('portal.void_reason', '', true);
+  -- Visits are never deleted (0003): only this local test cleanup lifts the guard, in one transaction.
+  alter table public.visits disable trigger visits_no_delete;
   delete from public.visits where project_id = any (proj);
+  alter table public.visits enable trigger visits_no_delete;
   delete from public.project_members where project_id = any (proj);
   delete from public.projects where id = any (proj);
   delete from public.clients where id = tests.rid('client');

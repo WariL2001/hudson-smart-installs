@@ -61,9 +61,17 @@ end;
 $$;
 insert into public.clients (id, name) values (tests.rid('client'), 'Race Client');
 insert into public.projects (id, client_id, title, address_line1)
-select tests.rid(p), tests.rid('client'), 'Race ' || p, '1 Test St' from unnest(array['p1', 'p2', 'p3', 'p4']) as p;
+select tests.rid(p), tests.rid('client'), 'Race ' || p, '1 Test St' from unnest(array['p1', 'p2', 'p3', 'p4', 'p5']) as p;
 insert into public.project_members (project_id, technician_id)
-select tests.rid(p), tests.rid('tech') from unnest(array['p1', 'p2', 'p3', 'p4']) as p;
+select tests.rid(p), tests.rid('tech') from unnest(array['p1', 'p2', 'p3', 'p4', 'p5']) as p;
+-- A closed entry on p5 for race 5 (fixture: the purge flag skips the correction rule).
+do $$
+begin
+  perform set_config('portal.purge', 'on', true);
+  insert into public.time_entries (project_id, technician_id, check_in_at, check_out_at)
+  values (tests.rid('p5'), tests.rid('tech'), now() - interval '1 day 3 hours', now() - interval '1 day');
+end;
+$$;
 
 select no_plan();
 
@@ -149,6 +157,35 @@ select is(
   (select count(*) from public.visits v join public.project_members pm using (project_id, technician_id)
     where v.technician_id = tests.rid('tech') and v.status = 'scheduled' and pm.ended_at is not null),
   0::bigint, 'after races 3-4: no scheduled visit on an ended assignment');
+
+-- =====================================================================================================
+-- Race 5: the admin ends the assignment; a second admin session tries corrections meanwhile.
+-- Admin corrections can only leave entries closed (0003), so no order can produce an open entry.
+-- =====================================================================================================
+select tests.race_begin('race_a', 'admin');
+select extensions.dblink_exec('race_a', format(
+  'update public.project_members set ended_at = now() where project_id = %L and technician_id = %L', tests.rid('p5'), tests.rid('tech')));
+select tests.race_begin('race_b', 'admin');
+select extensions.dblink_send_query('race_b', format(
+  'update public.time_entries set check_out_at = null, edit_reason = %L where project_id = %L returning id::text', 'reopen', tests.rid('p5')));
+select matches(tests.race_result('race_b'), '^error:.*must leave the time entry closed', 'race 5: reopening during the termination is refused');
+select extensions.dblink_exec('race_b', 'rollback');
+select tests.race_begin('race_b', 'admin');
+select extensions.dblink_send_query('race_b', format(
+  'insert into public.time_entries (project_id, technician_id, check_in_at, edit_reason) values (%L, %L, now() - interval ''1 hour'', %L) returning id::text',
+  tests.rid('p5'), tests.rid('tech'), 'forgot to check in'));
+select matches(tests.race_result('race_b'), '^error:.*must leave the time entry closed', 'race 5: inserting an open entry during the termination is refused');
+select extensions.dblink_exec('race_b', 'commit');
+select extensions.dblink_exec('race_a', 'commit');
+-- And after the termination committed, in the other order.
+select tests.race_begin('race_b', 'admin');
+select extensions.dblink_send_query('race_b', format(
+  'update public.time_entries set check_out_at = null, edit_reason = %L where project_id = %L returning id::text', 'reopen later', tests.rid('p5')));
+select matches(tests.race_result('race_b'), '^error:.*must leave the time entry closed', 'race 5: reopening after the termination is refused');
+select extensions.dblink_exec('race_b', 'commit');
+select isnt((select ended_at from public.project_members where project_id = tests.rid('p5')), null, 'race 5: the assignment is ended');
+select is((select count(*) from public.time_entries where project_id = tests.rid('p5') and check_out_at is null), 0::bigint,
+  'race 5: no open entry on the ended assignment');
 
 select extensions.dblink_disconnect('race_a');
 select extensions.dblink_disconnect('race_b');

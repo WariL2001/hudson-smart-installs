@@ -101,7 +101,7 @@ select is_empty($$ update public.clients set phone = '000' returning id $$, 'tec
 select throws_ok($$ insert into public.visits (project_id, technician_id, starts_at, ends_at) values (tests.id('project_1'), tests.id('tech_a'), now(), now() + interval '1 hour') $$, '42501', null, 'tech A: cannot create visits');
 select is_empty($$ update public.visits set starts_at = starts_at - interval '1 day' returning id $$, 'tech A: cannot reschedule visits');
 select throws_ok($$ insert into public.time_entries (project_id, technician_id, check_in_at) values (tests.id('project_1'), tests.id('tech_a'), now() - interval '9 hours') $$, '23514', null, 'tech A: direct insert without a reason is stopped by the guard');
-select throws_ok($$ insert into public.time_entries (project_id, technician_id, check_in_at, edit_reason) values (tests.id('project_1'), tests.id('tech_a'), now() - interval '9 hours', 'x') $$, '42501', null, 'tech A: direct insert with a reason is refused by RLS');
+select throws_ok($$ insert into public.time_entries (project_id, technician_id, check_in_at, check_out_at, edit_reason) values (tests.id('project_1'), tests.id('tech_a'), now() - interval '9 hours', now() - interval '8 hours', 'x') $$, '42501', null, 'tech A: direct insert of a closed entry with a reason is refused by RLS');
 select is_empty($$ update public.time_entries set check_in_at = check_in_at - interval '3 hours' returning id $$, 'tech A: cannot edit own times');
 select throws_ok($$ delete from public.time_entries $$, '42501', null, 'tech A: cannot delete time entries (no delete privilege)');
 select lives_ok($$ insert into public.project_notes (project_id, author_id, body) values (tests.id('project_1'), tests.id('tech_a'), 'A: second note') $$, 'tech A: can add a note on the assigned project');
@@ -211,7 +211,7 @@ select throws_ok($$ select count(*) from public.time_entries $$, '42501', null, 
 select throws_ok($$ select count(*) from public.audit_log $$, '42501', null, 'anon: audit log denied');
 select throws_ok($$ insert into public.clients (name) values ('x') $$, '42501', null, 'anon: cannot write');
 select throws_ok($$ select public.check_in(tests.id('project_1')) $$, '42501', null, 'anon: check_in denied');
-select throws_ok($$ select public.check_out() $$, '42501', null, 'anon: check_out denied');
+select throws_ok($$ select public.check_out(tests.id('entry_a')) $$, '42501', null, 'anon: check_out denied');
 select throws_ok($$ select * from public.hours_report(current_date - 7, current_date) $$, '42501', null, 'anon: hours_report denied');
 select throws_ok($$ select * from public.project_team(tests.id('project_1')) $$, '42501', null, 'anon: project_team denied');
 select throws_ok($$ select public.set_project_status(tests.id('project_1'), 'completed') $$, '42501', null, 'anon: set_project_status denied');
