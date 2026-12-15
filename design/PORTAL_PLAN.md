@@ -129,7 +129,7 @@ Notes are append-only (no update or delete for technicians), so the log stays tr
 |---|---|---|
 | `id` | uuid PK | |
 | `project_id`, `technician_id` | uuid | composite FK → `project_members` |
-| `visit_id` | uuid → visits, nullable | linked when the check-in matches a visit of that day |
+| `visit_id` | uuid, nullable | linked when the check-in matches a visit of that day. **Composite FK `(visit_id, project_id, technician_id)` → `visits`**, so an entry can only point at a visit of the same technician and project (review round 4). A visit with linked entries cannot change technician or project: the admin cancels it and creates a new visit |
 | `check_in_at` | timestamptz not null | **set by the server (`now()`)**, never by the client |
 | `check_out_at` | timestamptz null | null = still checked in. Check `check_out_at > check_in_at` |
 | `check_in_lat`, `check_in_lng`, `check_in_accuracy_m` | numeric, nullable | only if the user allowed location at that moment |
@@ -161,6 +161,10 @@ six location columns to null on entries whose `check_in_at` is older than 90 day
   row per closed entry plus totals per technician, project and ISO week, computed in
   `America/New_York`. An entry is counted on its check-in day. Open entries are listed apart,
   flagged "not checked out", and are not summed.
+  Every row carries `seconds` (exact elapsed time) and `hours` (`round(seconds / 3600, 2)`, computed
+  once from that row's own seconds). Totals sum raw seconds, never rounded entry hours: six
+  10-minute entries total exactly 1.00 h, not 1.02 h. The UI shows the totals the function returns
+  and never adds up the `hours` column itself. (Review round 2.)
 - **Phase 1 counts raw check-in to check-out time.** No breaks, overtime or rounding (owner decision).
   See "Later" (section 10).
 - Entries open for more than 12 hours show a "forgot to check out?" warning to the technician and
@@ -184,10 +188,12 @@ projects 1─* project_notes
 
 ### Helper functions (`private` schema, `security definer`, `stable`, `search_path = ''`)
 - `private.session_ok()`: the JWT's `session_id` still exists in `auth.sessions`; that session was
-  created less than **30 days** ago, and it was last refreshed less than **7 days** ago. This is how
-  the session limits apply on the Free plan, **in the database**, so a direct Data API call with an
-  old token fails too, not only the portal pages. Check the `auth.sessions` column names
-  (`created_at`, `refreshed_at`/`updated_at`) against the live schema in step 3.
+  created less than **30 days** ago, and it was last refreshed less than **7 days** ago. This applies
+  the 30-day limit on the Free plan **in the database**, so a direct Data API call with an old token
+  fails too, not only the portal pages. The 7-day check is **not a guarantee** on Free: it only stops
+  a token that was not refreshed. A client back after 8 idle days can refresh first (Free has no Auth
+  inactivity timeout), which moves `refreshed_at`, and is then let in again. See "Sessions"
+  (section 4). Column names checked against the live `auth.sessions` schema in step 3.
 - `private.is_active()`: `session_ok()` and the caller has a profile with `active = true`.
 - `private.is_admin()`: `is_active()`, `role = 'admin'`, `auth.jwt()->>'aal' = 'aal2'`, **and** a
   `totp` entry in the JWT's `amr` claim with a timestamp less than **12 hours** old.
@@ -217,23 +223,70 @@ Nothing is granted to `anon`. Every policy below targets the `authenticated` rol
 | `project_admin_notes` | all | **none** |
 | `project_services` | all | select where `is_member(project_id)` |
 | `project_members` | all | select own rows (`technician_id = auth.uid()`), current and ended |
-| `visits` | all (only admins reschedule in phase 1, owner decision) | select where `technician_id = auth.uid()` and `is_member(project_id)`. No insert, update or delete |
+| `visits` | select, insert, update (only admins reschedule in phase 1, owner decision). **Never deleted**: a visit leaves the calendar with `status = 'cancelled'`; a `before delete` trigger refuses deletes for every role (review round 3) | select where `technician_id = auth.uid()` and `is_member(project_id)`. No insert, update or delete |
 | `project_notes` | all | select where `is_member(project_id)`; insert where `is_member(project_id)` and `author_id = auth.uid()`. No update/delete |
-| `time_entries` | all (corrections require `edit_reason`, logged in `audit_log`) | select where `technician_id = auth.uid()` and `is_active()`. **No direct insert/update**: only through the functions below |
+| `time_entries` | select, insert, update (corrections require `edit_reason`, logged in `audit_log`, and must leave the entry **closed**: only `check_in` opens entries, review round 3). **No direct delete**: `void_time_entry` below | select where `technician_id = auth.uid()` and `is_active()`. **No direct insert/update/delete**: only through the functions below |
 | `audit_log` | select | none |
 
 ### Technician RPCs (`security definer`, called through `supabase.rpc`, execute granted to `authenticated` only)
 - `check_in(project_id, lat?, lng?, accuracy_m?)`: requires `is_member(project_id)`, inserts with
   `technician_id = auth.uid()` and `check_in_at = now()`, links today's visit if there is one, and
-  fails if the caller already has an open entry.
-- `check_out(lat?, lng?, accuracy_m?)`: **requires `is_active()`** and then closes the caller's
-  open entry with `now()`. A deactivated technician, or one whose session is past its limits, cannot
-  change their hours. Their open entry stays open, shows up in the admin's alerts, and the admin
-  closes it with a reason. (Review round 1.)
+  fails if the caller already has an open entry. It locks the current `project_members` row
+  (`for update`) until it commits, and scheduling a visit locks it `for share`. Ending an assignment
+  updates that row, so it waits for an in-flight check-in (then refuses: open entry) or new visit (then
+  cancels it), and a check-in or visit that arrives while an assignment is being ended waits, then
+  fails. (Review round 2.)
+- `check_out(entry_id, lat?, lng?, accuracy_m?)`: **requires `is_active()`** and the id of the entry
+  to close. It closes that entry with `now()` only if it is the caller's and still open. If it is
+  already closed (a retry whose first response was lost, or an admin closed it), it returns the entry
+  unchanged: a delayed retry never touches the next shift and never overwrites the first checkout's
+  time or location. An unknown id and another technician's entry both fail with "no such time entry".
+  A deactivated technician, or one whose session is past its limits, cannot change their hours. Their
+  open entry stays open, shows up in the admin's alerts, and the admin closes it with a reason.
+  (Review rounds 1 and 3.)
 - `set_project_status(project_id, status)`: requires `is_member(project_id)` and allows only
   `in_progress` or `completed` (owner decision). It changes nothing else, and the change is audited.
 
 Technicians cannot pick or edit times, and cannot touch anyone else's entries.
+
+### Admin corrections (review round 3)
+Admins correct time entries with a direct insert or update and an `edit_reason`, and the result must
+be **closed** (`check_out_at` set). Admins can close an open entry, but they can never insert an open
+entry, reopen a closed one, or edit an open one and leave it open. Open entries exist only through
+`check_in`, which holds the assignment lock, so no correction can leave an open entry on an ended
+assignment, before, during or after the termination.
+
+### Admin RPC
+- `void_time_entry(entry_id, reason)`: requires `is_admin()` and a non-blank reason. It deletes the
+  entry and `audit_log` keeps the old row (without locations), the admin as actor and
+  `new = {"void_reason": ...}`. Nobody can delete a time entry directly: `authenticated` has no delete
+  privilege, and a `before delete` trigger refuses any delete without the reason, for `service_role`
+  and the SQL Editor too. (Review round 2.)
+
+### Why two read functions are security definer (decided in step 3)
+`hours_report` and `project_team` only read, yet they are `security definer`, not invoker. An early
+draft had `hours_report` as invoker; review round 1 changed it, and step 3 confirmed why. Run as
+invoker, RLS breaks both:
+- `hours_report` joins `projects` for the title. Once an assignment ends, RLS hides that project,
+  so the technician's own entries disappear. That breaks the rule above: a technician keeps their own
+  hours after an assignment ends.
+- `project_team` reads colleagues' `profiles` rows. RLS shows a technician only their own row, so the
+  team would list only the caller. Opening colleague rows would expose phone and email.
+
+The alternatives reopen exactly what review round 1 closed: a policy that lets technicians read
+projects they once logged time on, or colleague profile rows. So both stay definer and do their own
+checks. `hours_report` forces `technician_id = auth.uid()` unless `is_admin()` (totals included), and
+refuses callers that fail `is_active()`. `project_team` requires `is_member(project_id)` or
+`is_admin()` and returns only `id`, `full_name` and `calendar_color` of current, active members.
+`supabase/tests/03_definer_reads.test.sql` proves both halves: it fails if either function becomes
+invoker, and it shows no technician gets another technician's hours, totals or team through any
+argument.
+
+Security Advisor on staging (step 3) warns "authenticated_security_definer_function_executable" for
+all six public RPCs. Accepted as intentional (owner decision): `check_in`, `check_out` and
+`set_project_status` are the controlled write paths, `hours_report` and `project_team` stay definer
+for the reason above, and `void_time_entry` is the admin-only controlled delete, checked by
+`is_admin()` inside.
 
 ### Admin bootstrap and recovery
 - `private.bootstrap_admin(email)`: `execute` is revoked from everyone except the database owner
@@ -257,7 +310,8 @@ these callers:
 - technician A (current assignment) and technician B (no assignment);
 - technician C (assignment ended);
 - an inactive technician;
-- a session older than 30 days, or idle for more than 7 days;
+- a session older than 30 days, or a token not refreshed for more than 7 days (this does not cover a
+  client that refreshes after the idle period: see section 4, "Sessions");
 - `anon`.
 
 The key cases:
@@ -270,6 +324,33 @@ The key cases:
 - No location value appears in `audit_log` after a check-in, an admin edit or the 90-day purge.
 - `bootstrap_admin` works on a fresh database, fails once an admin exists, and cannot be executed by
   `authenticated`.
+- Review round 2:
+  - two real sessions (dblink, `05_concurrency.test.sql`): an assignment ended during a check-in or a
+    visit insert never leaves an open entry or a scheduled visit on the ended assignment, in both
+    orders;
+  - fractional entries: technician, project and weekly totals come from raw seconds;
+  - direct deletes of time entries are refused for every role; `void_time_entry` needs a reason, and
+    `audit_log` keeps it.
+- Review round 3 (`06_round3.test.sql`, race 5 in `05_concurrency.test.sql`):
+  - admins cannot insert an open entry, reopen one (on an ended or a current assignment), or edit an
+    open entry without closing it, also while a termination is in progress;
+  - check out, check in again, then a delayed retry of the first checkout: the retry returns the first
+    result unchanged and the new shift stays open; another technician's entry id fails;
+  - deleting a visit is refused for every role; cancelling a visit with a closed and an open linked
+    entry works, both keep their link, and the technician can still check out.
+
+Run with `npm run test:db` (`supabase test db`) after `npx supabase db reset`.
+
+**Auth smoke test** (`npm run test:portal-auth`, `scripts/portal-auth-smoke.mjs`, local stack only):
+public sign-up is rejected; an invited user accepts the invite, sets a password and is bootstrapped
+to admin; password sign-in is `aal1` and gets no admin data; TOTP enrol, challenge and verify give
+`aal2` with a fresh `totp` amr entry and `session_id`; admin data then comes back through the Data
+API; a wrong code is refused. The local Auth settings in `supabase/config.jsonc` match staging and
+production: sign-ups off, "Confirm email" on, TOTP enrol and verify on.
+
+Local stack note: `supabase link` caches the hosted service versions in `supabase/.temp`. If
+`supabase start` then fails to pull a PostgREST image tag that is not published, delete
+`supabase/.temp/rest-version` (the link itself stays) and start again.
 
 ---
 
@@ -337,14 +418,22 @@ sees it (the technician and the admins).
 - Access token (JWT) lifetime: 1 hour (Supabase default), refreshed by `@supabase/ssr` in the proxy.
 - Technicians stay signed in on their phone (refresh token) until they sign out or are deactivated,
   or until the limits below hit. Admins also get the 12-hour MFA step-up above.
-- **Time-box 30 days, inactivity 7 days.** Measured from the `auth.sessions` row (when the session
-  was created and last refreshed), not from the token's issue time, because every refresh issues a new
-  token. Enforced in two places:
+- **What the Free plan guarantees: the 30-day time-box only.** It is measured from the
+  `auth.sessions` row (when the session was created), not from the token's issue time, because every
+  refresh issues a new token. Enforced in two places:
   - in the database, through `private.session_ok()`, so it applies to every query;
   - in the proxy, which signs the user out and redirects to login.
-  If we move to Pro, we also turn on Supabase's own time-box and inactivity settings with the same values.
-- **Deactivation** sets `profiles.active = false` (RLS shuts all data off at once) **and** bans the
-  user through the admin API, which revokes their refresh tokens.
+- **The 7-day inactivity timeout is not guaranteed on Free** (review round 4 of step 3). The database
+  and the proxy refuse a token that was not refreshed for 7 days, but on Free, Supabase Auth has no
+  inactivity timeout: a client returning after 8 idle days can refresh its session first, which
+  moves `refreshed_at`, and the database cannot tell that apart from steady use. A real inactivity
+  timeout needs Supabase **Pro**'s native setting (Auth → Sessions → inactivity timeout, 7 days),
+  together with its time-box (30 days). No workaround is built for Free. This is in "Later"
+  (section 10): **move to Pro before onboarding employees.**
+- **Lost or stolen phone: deactivate, don't wait for a timeout.** Deactivation is the immediate
+  protection, on Free and on Pro: it sets `profiles.active = false` (RLS shuts all data off at once)
+  **and** bans the user through the admin API, which revokes their refresh tokens. Reactivate after
+  the technician signs in on a new device.
 - Server code authorizes with `supabase.auth.getUser()` / `getClaims()` (verified), never with
   `getSession()` alone.
 
@@ -480,8 +569,9 @@ Supabase dashboard into Vercel and into your own `.env.local`.
 5. **Auth → SMTP:** set up custom SMTP (the built-in sender is rate-limited and only for testing).
    You can use the same provider as the contact form. Type the credentials in the dashboard only.
 6. **Auth → Multi-Factor:** TOTP enabled (on by default).
-7. **Auth → Sessions:** skip this on Free (it is a Pro setting). The app and the database enforce the
-   30-day and 7-day limits (section 4).
+7. **Auth → Sessions:** a Pro setting, so skip it on Free. On Free, the app and the database enforce
+   only the 30-day limit; the 7-day inactivity timeout is not guaranteed (section 4). On Pro, set the
+   time-box to 30 days and the inactivity timeout to 7 days here.
 8. **Auth → Attack Protection:** CAPTCHA (Cloudflare Turnstile) for login if you want it.
    Leaked-password protection is Pro-only, so skip it for now.
 9. **API keys:** in Project Settings → API Keys, copy the **publishable** and **secret** keys and paste them
@@ -527,7 +617,7 @@ Supabase dashboard into Vercel and into your own `.env.local`.
 | 2 | Project status | Technicians can set **only `in_progress` or `completed`** | `set_project_status` RPC, project screen |
 | 3 | Location retention | **90 days**, then nulled by a nightly job | `pg_cron` purge; location kept out of `audit_log` |
 | 4 | Client contact details | Technicians see phone and email **only on current assignments** | `clients` RLS; admin notes in `client_admin_notes` |
-| 5 | Supabase plan | **Free** to start. App- and database-enforced session limits, a production keep-alive, a weekly `pg_dump` | Sections 4 and 8 |
+| 5 | Supabase plan | **Free** to start. The 30-day session limit is enforced by the app and the database; the 7-day inactivity timeout is **not guaranteed on Free** and needs Pro (move to Pro before onboarding employees). Lost phone: deactivate. A production keep-alive, a weekly `pg_dump` | Sections 4, 8 and 10 |
 | 6 | Hours | **Raw check-in to check-out**, no breaks or overtime in phase 1 | `hours_report`; payroll in "Later" |
 | 7 | Admins | **One admin** (the owner), TOTP on two devices, recovery as Supabase project owner | Sections 2, 4 and 8 |
 
@@ -535,6 +625,22 @@ Review round 1 (Codex adversarial review, 2026-12-14) was applied to this versio
 to separate tables, MFA freshness and session limits enforced in the database, assignments end
 instead of being deleted, location kept out of the audit log, `check_out` requires an active account,
 and a first-admin bootstrap function.
+
+Review round 2 (Codex adversarial review of step 3, 2026-12-14), applied in
+`supabase/migrations/0002_portal_fixes.sql` (0001 was already on staging): `check_in` and visit
+scheduling lock the assignment row, `hours_report` totals come from raw seconds, time entries are
+voided with a reason instead of deleted, and the local Auth config matches the hosted projects
+(sign-ups off, TOTP on) with an Auth smoke test.
+
+Review round 3 (2026-12-14), applied in `supabase/migrations/0003_portal_fixes.sql` with owner
+decisions: admin corrections can only produce closed entries; `check_out` takes the entry id and is
+idempotent; visits are cancelled, never deleted.
+
+Review round 4 (2026-12-14), the last for step 3: `supabase/migrations/0004_portal_visit_links.sql`
+links time entries to visits with a composite key (same technician and project) and refuses moving a
+visit that has time entries (`07_visit_links.test.sql`). Staging had no mismatched rows before it was
+applied. The 7-day inactivity finding is deferred and documented instead (section 4, "Sessions", and
+section 10): Free guarantees only the 30-day limit.
 
 ---
 
@@ -552,3 +658,6 @@ and a first-admin bootstrap function.
 - An offline check-in queue in the service worker.
 - A second admin, once there is someone to trust with it. That person also enrols TOTP on two devices.
 - Moving production to Supabase Pro (section 8, item 13).
+- **Move to Pro before onboarding employees**, and turn on Auth → Sessions there: inactivity timeout
+  7 days, time-box 30 days. Until then only the 30-day limit is guaranteed (section 4, "Sessions"),
+  and a lost phone is handled by deactivation (ban + `active = false`).
