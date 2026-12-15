@@ -1,0 +1,31 @@
+/* Portal CSS. Separate from the public site's app/globals.css: no Leaflet, no Lenis, no motion rules.
+   Tailwind scans only app/(portal), so the portal ships only the utilities it uses. */
+@import "tailwindcss" source(none);
+@source "./";
+@import "../styles/tokens.css";
+
+@layer base {
+  html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  body {
+    background-color: var(--color-night-ink);
+    color: var(--color-night-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  img, svg { display: block; max-width: 100%; height: auto; }
+}
+
+/* Same display cut as the public site (Archivo, expanded width). */
+.font-display {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+
+/* logohsi.png: crop the transparent padding around the artwork (CSS only, file unchanged).
+   Same crop as the public navbar (app/globals.css .logo-crop). */
+.logo-crop {
+  object-fit: cover;
+  object-position: 50% 45.3%;
+}
