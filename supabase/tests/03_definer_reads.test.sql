@@ -68,8 +68,8 @@ select is(
   (select hours from public.hours_report((select d_from from r), (select d_to from r)) where kind = 'total_project' and project_id = tests.id('project_1')),
   2.00::numeric, 'tech B: project_1 total counts only tech B''s hours (tech A''s 4 h excluded)');
 select is(
-  (select sum(hours) from public.hours_report((select d_from from r), (select d_to from r)) where kind = 'total_week'),
-  (select sum(hours) from public.hours_report((select d_from from r), (select d_to from r)) where kind = 'entry'),
+  (select sum(seconds) from public.hours_report((select d_from from r), (select d_to from r)) where kind = 'total_week'),
+  (select sum(seconds) from public.hours_report((select d_from from r), (select d_to from r)) where kind = 'entry'),
   'tech B: weekly totals add up to tech B''s own entries only');
 select is_empty(
   $$ select 1 from public.hours_report((select d_from from r), (select d_to from r), tests.id('tech_c'), tests.id('project_1'))

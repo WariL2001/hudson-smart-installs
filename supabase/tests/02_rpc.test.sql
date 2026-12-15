@@ -151,9 +151,9 @@ select throws_ok(
   $$ update public.project_members set ended_at = now() where project_id = tests.id('project_1') and technician_id = tests.id('tech_a') $$,
   'P0001', null, 'ending an assignment is refused while the technician is checked in');
 reset role;
-select set_config('portal.purge', 'on', true);
-delete from public.time_entries where technician_id = tests.id('tech_a') and check_out_at is null;
-select set_config('portal.purge', 'off', true);
+select tests.as_admin();
+select public.void_time_entry((select id from public.time_entries where technician_id = tests.id('tech_a') and check_out_at is null), 'test: clear the open entry');
+reset role;
 
 select tests.as_admin();
 select lives_ok(

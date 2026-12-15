@@ -103,7 +103,7 @@ select is_empty($$ update public.visits set starts_at = starts_at - interval '1 
 select throws_ok($$ insert into public.time_entries (project_id, technician_id, check_in_at) values (tests.id('project_1'), tests.id('tech_a'), now() - interval '9 hours') $$, '23514', null, 'tech A: direct insert without a reason is stopped by the guard');
 select throws_ok($$ insert into public.time_entries (project_id, technician_id, check_in_at, edit_reason) values (tests.id('project_1'), tests.id('tech_a'), now() - interval '9 hours', 'x') $$, '42501', null, 'tech A: direct insert with a reason is refused by RLS');
 select is_empty($$ update public.time_entries set check_in_at = check_in_at - interval '3 hours' returning id $$, 'tech A: cannot edit own times');
-select is_empty($$ delete from public.time_entries returning id $$, 'tech A: cannot delete time entries');
+select throws_ok($$ delete from public.time_entries $$, '42501', null, 'tech A: cannot delete time entries (no delete privilege)');
 select lives_ok($$ insert into public.project_notes (project_id, author_id, body) values (tests.id('project_1'), tests.id('tech_a'), 'A: second note') $$, 'tech A: can add a note on the assigned project');
 select throws_ok($$ insert into public.project_notes (project_id, author_id, body) values (tests.id('project_2'), tests.id('tech_a'), 'x') $$, '42501', null, 'tech A: cannot add a note on another project');
 select throws_ok($$ insert into public.project_notes (project_id, author_id, body) values (tests.id('project_1'), tests.id('tech_b'), 'x') $$, '42501', null, 'tech A: cannot write a note as someone else');

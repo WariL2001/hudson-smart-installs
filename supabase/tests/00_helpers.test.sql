@@ -113,7 +113,9 @@ $$;
 
 -- Become a signed-in user. aal: 'aal1' or 'aal2'. totp_age: age of the TOTP check in the amr claim
 -- (null = no TOTP entry). session: the auth.sessions id carried in the JWT.
-create or replace function tests.as_user(who text, aal text default 'aal1', totp_age interval default null, session text default null)
+-- Become a signed-in user by id. aal: 'aal1' or 'aal2'. totp_age: age of the TOTP check in the amr
+-- claim (null = no TOTP entry). session_id: the auth.sessions id carried in the JWT.
+create or replace function tests.as_uid(uid uuid, session_id uuid, aal text default 'aal1', totp_age interval default null)
 returns void
 language plpgsql
 set search_path = ''
@@ -125,11 +127,17 @@ begin
     amr := amr || jsonb_build_array(jsonb_build_object('method', 'totp', 'timestamp', extract(epoch from now() - totp_age)::bigint));
   end if;
   perform set_config('request.jwt.claims', jsonb_build_object(
-    'sub', tests.id(who), 'role', 'authenticated', 'aal', aal,
-    'session_id', tests.id(coalesce(session, 's_' || who)), 'amr', amr)::text, true);
+    'sub', uid, 'role', 'authenticated', 'aal', aal, 'session_id', session_id, 'amr', amr)::text, true);
   perform set_config('role', 'authenticated', true);
 end;
 $$;
+
+-- Same, for the fixture users of tests.seed() by name.
+create or replace function tests.as_user(who text, aal text default 'aal1', totp_age interval default null, session text default null)
+returns void
+language sql
+set search_path = ''
+as $$ select tests.as_uid(tests.id(who), tests.id(coalesce(session, 's_' || who)), aal, totp_age); $$;
 
 create or replace function tests.as_admin()
 returns void
@@ -161,6 +169,54 @@ begin
   return c;
 end;
 $$;
+
+-- Fixtures of 05_concurrency.test.sql. That file must commit its rows (two real sessions), so the
+-- cleanup also runs here, first, in case an earlier run stopped half-way.
+create or replace function tests.rid(name text)
+returns uuid
+language sql
+immutable
+set search_path = ''
+as $$
+  select (case name
+    when 'admin' then '00000000-0000-4000-a000-0000000000c1'
+    when 'tech'  then '00000000-0000-4000-a000-0000000000c2'
+    when 's_admin' then '00000000-0000-4000-b000-0000000000c1'
+    when 's_tech'  then '00000000-0000-4000-b000-0000000000c2'
+    when 'client' then '00000000-0000-4000-c000-0000000000c1'
+    when 'p1' then '00000000-0000-4000-d000-0000000000c1'
+    when 'p2' then '00000000-0000-4000-d000-0000000000c2'
+    when 'p3' then '00000000-0000-4000-d000-0000000000c3'
+    when 'p4' then '00000000-0000-4000-d000-0000000000c4'
+  end)::uuid;
+$$;
+
+create or replace function tests.race_cleanup()
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  usr uuid[] := array[tests.rid('admin'), tests.rid('tech')];
+  proj uuid[] := array[tests.rid('p1'), tests.rid('p2'), tests.rid('p3'), tests.rid('p4')];
+begin
+  perform set_config('portal.void_reason', 'test cleanup', true);
+  delete from public.time_entries where technician_id = any (usr);
+  perform set_config('portal.void_reason', '', true);
+  delete from public.visits where project_id = any (proj);
+  delete from public.project_members where project_id = any (proj);
+  delete from public.projects where id = any (proj);
+  delete from public.clients where id = tests.rid('client');
+  delete from auth.users where id = any (usr); -- profiles and sessions cascade
+  delete from public.audit_log
+   where actor_id = any (usr)
+      or row_id in (select unnest(usr)::text union all select unnest(proj)::text)
+      or (table_name in ('visits', 'time_entries')
+          and coalesce(new ->> 'project_id', old ->> 'project_id') in (select unnest(proj)::text));
+end;
+$$;
+
+select tests.race_cleanup();
 
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
