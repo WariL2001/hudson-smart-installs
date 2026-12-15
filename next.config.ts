@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // The public site and the portal each have their own root layout (app/(site), app/(portal)),
+    // so there is no app/layout.tsx. Unknown URLs render app/global-not-found.tsx instead.
+    globalNotFound: true,
+  },
   // Old URLs that moved for good (308 Permanent Redirect).
   async redirects() {
     return [

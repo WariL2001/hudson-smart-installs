@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { GOOGLE_PLACE_ID, GOOGLE_REVIEW_URL, SHOW_GOOGLE_REVIEWS } from "../lib/site-config";
+import { GOOGLE_PLACE_ID, GOOGLE_REVIEW_URL, SHOW_GOOGLE_REVIEWS } from "../../lib/site-config";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/testimonials" },

@@ -1,13 +1,12 @@
 import Script from "next/script";
 
-import "./globals.css";
 import type { Metadata } from "next";
-import Navbar from "./components/Navbar";
-import Footer from "./components/Footer";
-import MobileCta from "./components/MobileCta";
-import SmoothScroll from "./components/motion/SmoothScroll";
+import Navbar from "./Navbar";
+import Footer from "./Footer";
+import MobileCta from "./MobileCta";
+import SmoothScroll from "./motion/SmoothScroll";
 import { Archivo, Inter } from "next/font/google";
-import { GOOGLE_MAPS_URL, SHOW_GOOGLE_REVIEWS } from "./lib/site-config";
+import { GOOGLE_MAPS_URL, SHOW_GOOGLE_REVIEWS } from "../lib/site-config";
 
 // Variable fonts. adjustFontFallback sizes the local fallback font to match the
 // metrics of the web font, so text does not shift (CLS) when the font swaps in.
@@ -28,7 +27,7 @@ const inter = Inter({
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.hudsonsmartinstalls.com";
-export const metadata: Metadata = {
+export const siteMetadata: Metadata = {
     metadataBase: new URL(SITE_URL),
     title: {
       default: "Hudson Smart Installs",
@@ -115,7 +114,13 @@ const localBusinessJsonLd = {
   ...(SHOW_GOOGLE_REVIEWS ? { hasMap: GOOGLE_MAPS_URL, sameAs: [GOOGLE_MAPS_URL] } : {}),
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/**
+ * The public site's whole document: <html>, <body>, fonts, Google Analytics, JSON-LD, navbar,
+ * footer and smooth scrolling. Shared by the (site) root layout and app/global-not-found.tsx, so
+ * the 404 page for unknown URLs keeps the same chrome as every other public page.
+ * Each caller imports app/globals.css itself.
+ */
+export default function SiteDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body

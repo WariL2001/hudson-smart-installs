@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import ServiceAreaMap from "../components/ServiceAreaMap";
-import { COUNTIES } from "../lib/service-areas";
+import ServiceAreaMap from "../../components/ServiceAreaMap";
+import { COUNTIES } from "../../lib/service-areas";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/service-areas" },
